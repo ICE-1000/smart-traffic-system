@@ -7,6 +7,7 @@ import { Panel, SimBadge, Waiting } from '../Panel'
 
 const RULE_LABEL: Record<string, string> = {
   demand: 'Demand',
+  first_come: 'First come',
   starvation: 'Fairness',
   max_skip: 'Service check',
   no_data: 'No-data fallback',

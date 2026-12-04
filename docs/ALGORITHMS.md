@@ -67,7 +67,10 @@ one has waited 10 s and the other 110 s (tested in `tests/test_congestion.py`).
 ## 2. Priority decision (`intelligence/priority/engine.py`)
 
 ```
-priority_index = 0.7 × congestion_score + 0.3 × 100 × clamp(time_since_served / starvation_s, 0, 1)
+priority_index = 0.40 × 100 × clamp(queue_count / 20, 0, 1)            # how many cars
+               + 0.25 × 100 × clamp(first_car_wait / 90 s, 0, 1)        # first car to arrive at the stop line
+               + 0.20 × congestion_score
+               + 0.15 × 100 × clamp(time_since_served / starvation_s, 0, 1)
 ```
 
 Rules, in order (approaches with **no data** are only eligible once unserved for
@@ -78,7 +81,8 @@ Rules, in order (approaches with **no data** are only eligible once unserved for
 2. **Empty-approach skip.** No queued vehicles and no pedestrian call → not eligible…
    **unless** unserved for ≥ `max_skip_s` (180 s). Empty is never skipped forever: cameras can
    miss turning vehicles, cyclists and pedestrians.
-3. Otherwise the highest index wins; ties go to the longest unserved.
+3. Otherwise the highest index wins. If another approach is within 5 points, the one whose first
+   car arrived at the stop line earliest wins (first come, first served; rule `first_come`).
 
 Each decision returns a `reason` string built from the actual numbers, e.g.
 *"North approach prioritised: highest priority index (54) from 25 queued vehicles, congestion
@@ -91,9 +95,23 @@ GREEN(a) ──▶ YELLOW(a) [3 s] ──▶ ALL-RED [2 s] ──▶ GREEN(b)
 ```
 
 **Queue-clearance actuated control with demand-based phase order.**
-After `min_green` (10 s) a green ends only when:
+**Traffic-state green intervals.** Each green's minimum and maximum length come from the
+served approach's traffic state (the same three states as the dashboard's Traffic State lights):
+
+| Traffic state | Congestion category | Green interval |
+|---|---|---|
+| Free flow | free, light | 8–20 s |
+| Moderate | moderate | 12–35 s |
+| Congested | heavy, critical | 20–60 s |
+
+The interval is chosen when the green starts. If the approach becomes more congested during the
+green it is extended to the longer interval; it is never shortened mid-green. Every interval is
+clamped to the overall `min_green_s`..`max_green_s` limits (8–60 s). Approaches without camera
+data use the moderate interval.
+
+After the interval's minimum a green ends only when:
 - its queue has cleared and there is no pedestrian call (gap-out), or
-- `max_green` (45 s) is reached, or
+- the interval's maximum is reached, or
 - the fairness (starvation) rule names another approach.
 
 The next green goes to the approach with the highest priority index (§2); empty approaches

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CameraPanel } from '../components/CameraPanel'
 import { IntersectionMap, ROAD_HALF } from '../components/IntersectionMap'
 import { BroadcastPanel } from '../components/overview/BroadcastPanel'
-import { FlowPanel } from '../components/overview/FlowPanel'
+import { TrafficStatePanel } from '../components/overview/TrafficStatePanel'
 import { QueuePanel } from '../components/overview/QueuePanel'
 import { SignalHead } from '../components/SignalHead'
 import { StatPanel } from '../components/StatPanel'
@@ -178,9 +178,11 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-txt-dim">Min / max green</span>
+                <span className="text-txt-dim">Green interval</span>
                 <span className="num text-white">
-                  {snapshot.signal.config.min_green_s}s / {snapshot.signal.config.max_green_s}s
+                  {snapshot.signal.green_interval_s && snapshot.signal.green_state
+                    ? `${snapshot.signal.green_interval_s[0]}–${snapshot.signal.green_interval_s[1]}s · ${{ free: 'free flow', moderate: 'moderate', congested: 'congested' }[snapshot.signal.green_state]}`
+                    : `${snapshot.signal.config.min_green_s}s / ${snapshot.signal.config.max_green_s}s`}
                 </span>
               </div>
               <table className="w-full text-[11px]">
@@ -218,7 +220,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }
 
       {/* ---------------- right analytics column (floats over the map) ---------------- */}
       <div className="absolute bottom-2 right-2 top-2 z-20 flex flex-col gap-2" style={{ width: colW }}>
-        <FlowPanel className="flex-1" />
+        <TrafficStatePanel className="flex-1" />
         <QueuePanel className="flex-[0.9]" />
         <BroadcastPanel className="flex-[1.15]" onNavigate={onNavigate} />
       </div>

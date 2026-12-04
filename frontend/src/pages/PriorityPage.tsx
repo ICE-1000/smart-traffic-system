@@ -18,6 +18,7 @@ interface LogRow {
 }
 const RULE: Record<string, string> = {
   demand: 'Highest demand',
+  first_come: 'First come, first served',
   starvation: 'Fairness (starvation guard)',
   max_skip: 'Service check',
   no_data: 'No data — fixed-time fallback',
@@ -87,14 +88,15 @@ export function PriorityPage() {
               <div className="num mt-0.5 flex gap-4 text-[10px] text-txt-mute">
                 <span>score {r.congestion_score.toFixed(0)}</span>
                 <span>queue {r.queue_count}</span>
-                <span>wait {secs(r.avg_wait_s)}</span>
+                <span>first car {secs(r.first_arrival_wait_s)}</span>
                 <span>unserved {secs(r.time_since_served_s)}</span>
               </div>
             </div>
           ))}
           <p className="pt-1 text-[10px] leading-relaxed text-txt-mute">
-            Index = 0.7 × congestion score + 0.3 × 100 × min(unserved / starvation limit, 1). Approaches with no queue and no pedestrian call are
-            skipped until they reach the max-skip time.
+            Index = 40% queue size (full at 20 vehicles) + 25% first car's wait at the stop line (full at 90 s) + 20% congestion score + 15%
+            time unserved (full at the starvation limit). When two approaches are within 5 points, the one whose first car arrived earliest
+            goes first. Approaches with no queue and no pedestrian call are skipped until they reach the max-skip time.
           </p>
         </Panel>
       </div>

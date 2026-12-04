@@ -59,6 +59,7 @@ export interface RankingRow {
   congestion_score: number
   queue_count: number
   avg_wait_s: number
+  first_arrival_wait_s: number
   time_since_served_s: number
   eligible: boolean
   note: string
@@ -67,7 +68,7 @@ export interface RankingRow {
 export interface PriorityState {
   recommended: Approach | null
   next_recommended: Approach | null
-  rule: 'demand' | 'starvation' | 'max_skip' | 'no_data' | 'no_demand'
+  rule: 'demand' | 'first_come' | 'starvation' | 'max_skip' | 'no_data' | 'no_demand'
   reason: string
   ranking: RankingRow[]
   current_green: Approach
@@ -81,6 +82,8 @@ export interface SignalEvent {
   reason: string
 }
 
+export type TrafficState = 'free' | 'moderate' | 'congested'
+
 export interface SignalState {
   current: Approach
   stage: 'green' | 'yellow' | 'all_red'
@@ -88,10 +91,21 @@ export interface SignalState {
   target: Approach | null
   remaining_min_green_s: number
   remaining_max_green_s: number
+  /** traffic state that set the current green's interval (null outside green) */
+  green_state: TrafficState | null
+  green_interval_s: [number, number] | null
+  intervals: Record<TrafficState, [number, number]>
   colours: Record<Approach, SignalColour>
   time_since_served_s: Record<Approach, number>
   served_seconds: Record<Approach, number>
-  config: { min_green_s: number; max_green_s: number; yellow_s: number; clearance_s: number; preempt_min_green_s: number }
+  config: {
+    min_green_s: number
+    max_green_s: number
+    yellow_s: number
+    clearance_s: number
+    preempt_min_green_s: number
+    green_intervals: Record<TrafficState, [number, number]>
+  }
   events: SignalEvent[]
   preemption: { approach: Approach; hold_s: number; reason: string; active_since: number | null; requested_at: number } | null
 }

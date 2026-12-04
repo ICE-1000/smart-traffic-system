@@ -30,6 +30,23 @@ def test_highest_demand_wins_spec_example():
     assert "North" in d.reason and "25 queued" in d.reason
 
 
+def test_more_cars_outranks_earlier_arrival_when_gap_is_large():
+    d = decide({"north": 20, "east": 3}, wait={"north": 10, "east": 40})
+    assert d.recommended == "north"
+    assert d.rule == "demand"
+
+
+def test_first_car_to_arrive_wins_near_tie():
+    # Same queue; east's first car has been at the stop line longer.
+    d = decide({"north": 6, "east": 6}, wait={"north": 12, "east": 20})
+    assert d.recommended == "east"
+    assert d.rule in ("demand", "first_come")
+    # Slightly larger north queue, but east's first car arrived well before: first come wins.
+    d = decide({"north": 7, "east": 6}, wait={"north": 5, "east": 25})
+    assert d.recommended == "east"
+    assert "first" in d.reason.lower()
+
+
 def test_empty_approach_skipped():
     d = decide({"north": 0, "south": 3, "east": 0, "west": 0})
     west = next(r for r in d.ranking if r.approach == "west")
@@ -126,3 +143,52 @@ def test_no_data_approach_gets_fixed_time_fallback_only():
     d = eng.decide(ms_only_west, CongestionEngine().evaluate_all(list(ms_only_west.values())),
                    {"north": 0, "south": 10, "east": 20, "west": 95})
     assert d.recommended == "west" and d.rule == "no_data"
+
+
+def _green_runs(rate: float, seconds: int = 1500) -> list[int]:
+    """Lengths of completed greens on north when north has `rate` veh/min and the rest are light."""
+    src = DemoTrafficSource(seed=7, rates={"north": rate, "south": 3, "east": 3, "west": 3})
+    ce = CongestionEngine()
+    sim = SignalSimulator(PriorityEngine(), SignalConfig())
+    runs, run = [], 0
+    for _ in range(seconds):
+        ms = src.step(1, {a: c.value for a, c in sim.colours().items()})
+        sim.tick(1, ms, ce.evaluate_all(list(ms.values())))
+        if sim.stage == "green" and sim.current == "north":
+            run += 1
+        elif run:
+            runs.append(run)
+            run = 0
+    return runs
+
+
+def test_interval_matches_traffic_state():
+    cfg = SignalConfig()
+    assert cfg.interval("free") == (8.0, 20.0)
+    assert cfg.interval("moderate") == (12.0, 35.0)
+    assert cfg.interval("congested") == (20.0, 60.0)
+    # overall limits clamp every interval
+    tight = SignalConfig(min_green_s=10, max_green_s=25)
+    assert tight.interval("free") == (10, 20)
+    assert tight.interval("congested") == (20, 25)
+
+
+def test_state_from_congestion_category():
+    ms = meas({"north": 30, "east": 1}, wait={"north": 120})
+    cg = CongestionEngine().evaluate_all(list(ms.values()))
+    assert SignalSimulator.traffic_state(ms["north"], cg["north"]) == "congested"
+    assert SignalSimulator.traffic_state(ms["east"], cg["east"]) == "free"
+    assert SignalSimulator.traffic_state(ApproachMeasurement.no_data("west"), None) == "moderate"
+
+
+def test_congested_approach_gets_longer_greens_than_free_flow():
+    heavy, light = _green_runs(28), _green_runs(3)
+    assert heavy and light
+    assert max(heavy) > 20 >= max(light) - 1  # free-flow greens stay within the 20 s free interval
+    assert all(r <= 61 for r in heavy)
+
+
+def test_invalid_interval_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        SignalConfig(green_intervals={"free": [20, 8], "moderate": [12, 35], "congested": [20, 60]}).validate()

@@ -2,6 +2,7 @@ import os
 import tempfile
 
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
+os.environ.setdefault("CAPTURE_DIR", f"{tempfile.mkdtemp()}/captures")
 os.environ.setdefault("VISION_ENABLED", "false")  # API tests don't need the YOLO model
 
 import pytest  # noqa: E402
@@ -228,3 +229,26 @@ def test_fallback_tracker_used_when_bytetrack_unavailable():
         dets = trk.track(img)
     assert trk.mode == "iou" and "lap" in trk.fallback_reason
     assert any(d.track_id is not None for d in dets)
+
+
+def test_capture_store_lists_saves_and_blocks_traversal(tmp_path):
+    from backend.app.services.captures import CaptureStore
+
+    store = CaptureStore(root=tmp_path, keep=3)
+    for i in range(5):
+        store.save("INT-001", "north", "CAM-01", b"\xff\xd8jpg" + bytes([i]), {"queue_count": i, "category": "free"})
+    imgs = store.list("INT-001", "north")
+    assert len(imgs) == 3  # pruned to `keep`
+    assert imgs[0]["camera_id"] == "CAM-01" and "queue_count" in imgs[0]
+    assert store.path("INT-001", "north", imgs[0]["name"]) is not None
+    assert store.path("INT-001", "north", "../../secret.jpg") is None
+    assert store.path("INT-001", "north", "x.json") is None
+    assert store.list("INT-001", "east") == []
+
+
+def test_capture_endpoints():
+    with TestClient(app) as c:
+        assert c.get("/api/captures/nowhere").status_code == 404
+        r = c.get("/api/captures/east")
+        assert r.status_code == 200 and isinstance(r.json()["images"], list)
+        assert c.get("/api/captures/east/..%2F..%2Ftraffic.db").status_code == 404

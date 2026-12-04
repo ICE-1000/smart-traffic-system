@@ -4,10 +4,15 @@ Given congestion results and service history, recommends which approach
 should be served next and explains why — in words generated from the
 actual numbers.
 
-Priority index for approach i (0-100+):
+Priority index for approach i (0-100):
 
-    P_i = w_demand · congestion_score_i
+    P_i = w_queue  · 100 · clamp(queue_count_i / queue_norm, 0, 1)        (how many cars)
+        + w_first  · 100 · clamp(first_wait_i / first_arrival_norm, 0, 1) (first-come)
+        + w_demand · congestion_score_i
         + w_wait   · 100 · clamp(time_since_served_i / starvation_s, 0, 1)
+
+first_wait_i is the waiting time of the vehicle that has been queued
+longest on that approach, i.e. the first car to arrive at the stop line.
 
 Rules applied in order:
 1. Starvation guard — any approach with demand (vehicles or pedestrian
@@ -16,7 +21,9 @@ Rules applied in order:
 2. Empty-approach skip — approaches with no queue and no pedestrian
    request are skipped, *unless* they have gone unserved for
    max_skip_s (covers undetected turning traffic, cyclists, pedestrians).
-3. Highest priority index wins; ties broken by longest time since served.
+3. Highest priority index wins. If another approach is within
+   tie_margin points, the one whose first car arrived earliest wins
+   (first come, first served).
 
 The engine is stateless with respect to the clock: the caller passes
 `time_since_served`. This keeps it deterministic and unit-testable.
@@ -32,8 +39,13 @@ LABEL = {"north": "North", "south": "South", "east": "East", "west": "West"}
 
 @dataclass
 class PriorityConfig:
-    demand_weight: float = 0.7
-    wait_weight: float = 0.3
+    queue_weight: float = 0.40  # number of queued vehicles
+    first_arrival_weight: float = 0.25  # how long the first car at the stop line has waited
+    demand_weight: float = 0.20  # congestion score
+    wait_weight: float = 0.15  # time since the approach was last served
+    queue_norm: float = 20.0  # queue at/above this many vehicles scores full marks
+    first_arrival_norm: float = 90.0  # first-car wait at/above this scores full marks (s)
+    tie_margin: float = 5.0  # index points within which the earliest arrival wins
     starvation_s: float = 90.0  # force service after this long with demand
     max_skip_s: float = 180.0  # an empty approach is still served after this long
     min_queue_to_serve: int = 1
@@ -46,6 +58,7 @@ class ApproachPriority:
     congestion_score: float
     queue_count: int
     avg_wait_s: float
+    first_arrival_wait_s: float
     time_since_served_s: float
     eligible: bool
     note: str
@@ -55,7 +68,7 @@ class ApproachPriority:
 class PriorityDecision:
     recommended: str | None
     next_recommended: str | None
-    rule: str  # "demand" | "starvation" | "max_skip" | "no_data" | "no_demand"
+    rule: str  # "demand" | "first_come" | "starvation" | "max_skip" | "no_data" | "no_demand"
     reason: str
     ranking: list[ApproachPriority] = field(default_factory=list)
 
@@ -89,8 +102,11 @@ class PriorityEngine:
             if a == exclude:
                 continue
             tss = time_since_served.get(a, 0.0)
-            idx = c.demand_weight * congestion[a].score + c.wait_weight * 100 * _clamp01(
-                tss / c.starvation_s
+            idx = (
+                c.queue_weight * 100 * _clamp01(m.queue_count / c.queue_norm)
+                + c.first_arrival_weight * 100 * _clamp01(m.max_wait_s / c.first_arrival_norm)
+                + c.demand_weight * congestion[a].score
+                + c.wait_weight * 100 * _clamp01(tss / c.starvation_s)
             )
             demand = self._has_demand(m)
             if m.source == "none":
@@ -112,6 +128,7 @@ class PriorityEngine:
                     congestion_score=congestion[a].score,
                     queue_count=m.queue_count,
                     avg_wait_s=round(m.avg_wait_s, 1),
+                    first_arrival_wait_s=round(m.max_wait_s, 1),
                     time_since_served_s=round(tss, 1),
                     eligible=eligible,
                     note=note,
@@ -140,6 +157,20 @@ class PriorityEngine:
             )
             return PriorityDecision(top.approach, rest[0].approach if rest else None, "starvation", reason, ranking)
 
+        # Rule 3: highest index; near-ties go to the approach whose first car arrived earliest.
+        first_come = False
+        if measurements[eligible[0].approach].source != "none" and self._has_demand(measurements[eligible[0].approach]):
+            close = [
+                r for r in eligible
+                if eligible[0].priority_index - r.priority_index <= c.tie_margin
+                and measurements[r.approach].source != "none"
+                and self._has_demand(measurements[r.approach])
+            ]
+            earliest = max(close, key=lambda r: (r.first_arrival_wait_s, r.priority_index))
+            if earliest is not eligible[0] and earliest.first_arrival_wait_s > eligible[0].first_arrival_wait_s:
+                eligible.remove(earliest)
+                eligible.insert(0, earliest)
+                first_come = True
         top = eligible[0]
         nxt = eligible[1].approach if len(eligible) > 1 else None
         if measurements[top.approach].source == "none":
@@ -156,14 +187,25 @@ class PriorityEngine:
             )
             return PriorityDecision(top.approach, nxt, "max_skip", reason, ranking)
 
+        if first_come:
+            o = eligible[1]
+            reason = (
+                f"{LABEL[top.approach]} approach prioritised on first come, first served: its first car has waited "
+                f"{top.first_arrival_wait_s:.0f}s at the stop line versus {o.first_arrival_wait_s:.0f}s on "
+                f"{LABEL[o.approach]}, and their priority indexes are within {c.tie_margin:.0f} points "
+                f"({top.priority_index:.0f} vs {o.priority_index:.0f}; {top.queue_count} vs {o.queue_count} queued)."
+            )
+            return PriorityDecision(top.approach, nxt, "first_come", reason, ranking)
+
         reason = self._demand_reason(top, eligible[1:])
         return PriorityDecision(top.approach, nxt, "demand", reason, ranking)
 
     @staticmethod
     def _demand_reason(top: ApproachPriority, others: list[ApproachPriority]) -> str:
-        parts = [f"{top.queue_count} queued vehicles", f"congestion score {top.congestion_score:.0f}"]
-        if top.avg_wait_s > 0:
-            parts.append(f"average wait {top.avg_wait_s:.0f}s")
+        parts = [f"{top.queue_count} queued vehicles"]
+        if top.first_arrival_wait_s > 0:
+            parts.append(f"first car waiting {top.first_arrival_wait_s:.0f}s")
+        parts.append(f"congestion score {top.congestion_score:.0f}")
         reason = f"{LABEL[top.approach]} approach prioritised: highest priority index ({top.priority_index:.0f}) from " + ", ".join(parts)
         if others:
             o = others[0]

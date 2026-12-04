@@ -10,12 +10,12 @@ import csv
 import io
 from typing import Literal
 
-import cv2
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from backend.app.core.config import settings
 from backend.app.core.database import SessionLocal
 from backend.app.models import db
 from backend.app.services.runtime import runtime
@@ -23,7 +23,6 @@ from cameras.configuration import CameraConfig
 from intelligence.congestion.engine import CongestionConfig
 from intelligence.simulation.signal import SignalConfig
 from intelligence.types import APPROACHES
-from vision.processing.overlay import draw_overlay
 from vision.processing.service import VisionConfig
 from vision.regions.config import RegionConfig
 
@@ -117,20 +116,41 @@ def put_regions(camera_id: str, regions: RegionConfig) -> dict:
 
 
 def _frame(camera_id: str, overlay: bool, max_width: int):
-    rx = runtime.cameras.receiver(camera_id)
-    fr = rx.latest() if rx else None
-    if fr is None:
-        return None, None
-    img = fr.image
-    if img.shape[1] > max_width:
-        img = cv2.resize(img, (max_width, int(img.shape[0] * max_width / img.shape[1])), interpolation=cv2.INTER_AREA)
-    if overlay:
-        w = runtime.vision.worker(camera_id)
-        img = draw_overlay(img, runtime.vision.regions.get(camera_id), w.labelled_detections() if w else [], sample=rx.sample)
-    elif rx.sample:
-        img = draw_overlay(img, None, [], sample=True)
-    ok, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 72])
-    return (jpg.tobytes() if ok else None), fr.seq
+    return runtime.frame_jpeg(camera_id, overlay, max_width)
+
+
+# ---------------------------------------------------------------- stored captures
+def _approach(approach: str) -> str:
+    if approach not in APPROACHES:
+        raise HTTPException(404, "Unknown approach")
+    return approach
+
+
+@router.get("/captures/{approach}", tags=["cameras"])
+def list_captures(approach: str) -> dict:
+    """Pre-captured images of one approach at the active study site, newest first."""
+    _approach(approach)
+    cam = runtime.camera_for(approach)
+    return {"approach": approach, "site_id": runtime.site["id"], "camera_id": cam["id"] if cam else None,
+            "every_s": settings.capture_every_s, "images": runtime.captures.list(runtime.site["id"], approach)}
+
+
+@router.post("/captures/{approach}", tags=["cameras"], status_code=201)
+async def capture_now(approach: str) -> dict:
+    _approach(approach)
+    info = await asyncio.to_thread(runtime.capture, approach)
+    if info is None:
+        raise HTTPException(409, "No frame available — this approach has no online camera")
+    return info
+
+
+@router.get("/captures/{approach}/{name}", tags=["cameras"])
+def capture_image(approach: str, name: str) -> FileResponse:
+    _approach(approach)
+    p = runtime.captures.path(runtime.site["id"], approach, name)
+    if p is None:
+        raise HTTPException(404, "Image not found")
+    return FileResponse(p, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/cameras/{camera_id}/snapshot.jpg", tags=["cameras"])
@@ -300,6 +320,8 @@ class SimulationConfigIn(BaseModel):
     yellow_s: float = Field(gt=0, le=10)
     clearance_s: float = Field(ge=0, le=10)
     preempt_min_green_s: float = Field(5.0, ge=3, le=60)
+    # {"free": [min, max], "moderate": [...], "congested": [...]}; omitted = keep current
+    green_intervals: dict[str, list[float]] | None = None
     starvation_s: float | None = Field(None, gt=0, le=600)
     max_skip_s: float | None = Field(None, gt=0, le=1200)
 
@@ -308,7 +330,8 @@ class SimulationConfigIn(BaseModel):
 def set_simulation_config(body: SimulationConfigIn) -> dict:
     cfg = SignalConfig(min_green_s=body.min_green_s, max_green_s=body.max_green_s, yellow_s=body.yellow_s,
                        clearance_s=body.clearance_s, preempt_min_green_s=body.preempt_min_green_s,
-                       compatible_pairs=runtime.sim.config.compatible_pairs)
+                       compatible_pairs=runtime.sim.config.compatible_pairs,
+                       green_intervals=body.green_intervals or runtime.sim.config.green_intervals)
     try:
         cfg.validate()
     except ValueError as e:

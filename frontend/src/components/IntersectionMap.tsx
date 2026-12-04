@@ -13,8 +13,12 @@ import { APPROACHES } from '../types/traffic'
  * (positions are schematic, not tracked positions).
  */
 export const ROAD_HALF = 70 // road half-width in map units
-const LANE = 22
 const MEDIAN = 4
+/** Roundabout geometry: outer edge of the circulating carriageway and the central island. */
+const RING_OUTER = 92
+const ISLAND_R = 38
+/** Lanes per direction on each arm; lane width stretches so the lanes always fill the half-road. */
+const LANE_COUNT: Record<Approach, number> = { north: 2, east: 3, south: 3, west: 2 }
 const STOP_Y = -(ROAD_HALF + 26)
 const ROT: Record<Approach, number> = { north: 0, east: 90, south: 180, west: 270 }
 const CAM_STATUS_COLOUR: Record<string, string> = {
@@ -47,10 +51,15 @@ function Arm({ approach, snap, showQueues }: { approach: Approach; snap: Snapsho
   const colour = st?.signal ?? 'red'
   const queue = st?.measurement.queue_count ?? 0
   const cat = st?.congestion.category ?? 'free'
-  const lanes = [0, 1, 2]
+  const nLanes = LANE_COUNT[approach]
+  const LANE = (ROAD_HALF - MEDIAN) / nLanes
+  const lanes = Array.from({ length: nLanes }, (_, i) => i)
   const maxRows = 26
-  const shown = Math.min(queue, maxRows * 3)
+  const shown = Math.min(queue, maxRows * nLanes)
   const inboundX = (i: number) => MEDIAN + LANE * i
+  // Arrow per lane, median side first. Two lanes (LHT): median lane straight+right, kerb lane left+straight.
+  const arrowKinds: ('left' | 'straight' | 'right' | 'left_straight' | 'straight_right')[] =
+    nLanes === 2 ? ['straight_right', 'left_straight'] : nLanes === 3 ? ['left', 'straight', 'right'] : lanes.map(() => 'straight')
 
   return (
     <g transform={`rotate(${ROT[approach]})`}>
@@ -59,7 +68,7 @@ function Arm({ approach, snap, showQueues }: { approach: Approach; snap: Snapsho
         <rect x={MEDIAN} y={-900} width={ROAD_HALF - MEDIAN} height={900 + STOP_Y} fill={SIGNAL_COLOUR[colour]} opacity={0.09} />
       )}
       {/* lane lines */}
-      {[LANE + MEDIAN, 2 * LANE + MEDIAN].flatMap((x) => [x, -x]).map((x) => (
+      {lanes.slice(1).map((i) => MEDIAN + LANE * i).flatMap((x) => [x, -x]).map((x) => (
         <line key={x} x1={x} x2={x} y1={-900} y2={STOP_Y - 4} stroke="#c8d3e6" strokeOpacity={0.45} strokeWidth={1.2} strokeDasharray="10 12" />
       ))}
       {/* median */}
@@ -75,19 +84,21 @@ function Arm({ approach, snap, showQueues }: { approach: Approach; snap: Snapsho
       {lanes.map((i) => {
         const cx = inboundX(i) + LANE / 2
         const y = STOP_Y - 34
-        const d =
-          i === 0
-            ? `M${cx + 2} ${y - 14} L${cx + 2} ${y} L${cx + 7} ${y}` // left turn (screen-right when southbound)
-            : i === 1
-              ? `M${cx} ${y - 16} L${cx} ${y + 2}`
-              : `M${cx - 2} ${y - 14} L${cx - 2} ${y} L${cx - 7} ${y}`
+        const kind = arrowKinds[i]
+        const d = {
+          left: `M${cx + 2} ${y - 14} L${cx + 2} ${y} L${cx + 7} ${y}`, // left turn (screen-right when southbound)
+          straight: `M${cx} ${y - 16} L${cx} ${y + 2}`,
+          right: `M${cx - 2} ${y - 14} L${cx - 2} ${y} L${cx - 7} ${y}`,
+          left_straight: `M${cx} ${y - 16} L${cx} ${y + 2} M${cx} ${y - 6} L${cx + 7} ${y - 6}`,
+          straight_right: `M${cx} ${y - 16} L${cx} ${y + 2} M${cx} ${y - 6} L${cx - 7} ${y - 6}`,
+        }[kind]
         return <path key={i} d={d} stroke="#c8d3e6" strokeOpacity={0.5} strokeWidth={2} fill="none" />
       })}
       {/* queued vehicles (count-based) */}
       {showQueues &&
         Array.from({ length: shown }, (_, k) => {
-          const lane = k % 3
-          const row = Math.floor(k / 3)
+          const lane = k % nLanes
+          const row = Math.floor(k / nLanes)
           return (
             <rect
               key={k}
@@ -141,12 +152,15 @@ export const IntersectionMap = memo(function IntersectionMap({ snapshot, showQue
         <rect x={ROAD_HALF} y={-1500} width={3} height={3000} fill="#2b3a55" />
         <rect x={-2000} y={-ROAD_HALF - 3} width={4000} height={3} fill="#2b3a55" />
         <rect x={-2000} y={ROAD_HALF} width={4000} height={3} fill="#2b3a55" />
+        {/* roundabout: circulating carriageway, lane ring and central island (drawn under the arms so crosswalks sit on top) */}
+        <circle r={RING_OUTER} fill="#1f2b40" />
+        <circle r={(RING_OUTER + ISLAND_R) / 2} fill="none" stroke="#c8d3e6" strokeOpacity={0.35} strokeWidth={1.2} strokeDasharray="10 12" />
+        <circle r={ISLAND_R + 4} fill="#2b3a55" />
+        <circle r={ISLAND_R} fill="#0f2a22" stroke="#e8b93a" strokeOpacity={0.6} strokeWidth={1.5} />
+        <circle r={ISLAND_R - 12} fill="none" stroke="#2ed47a" strokeOpacity={0.15} strokeWidth={6} />
         {APPROACHES.map((a) => (
           <Arm key={a} approach={a} snap={snapshot} showQueues={showQueues} />
         ))}
-        {/* intersection box */}
-        <rect x={-ROAD_HALF} y={-ROAD_HALF} width={ROAD_HALF * 2} height={ROAD_HALF * 2} fill="#1f2b40" />
-        <rect x={-ROAD_HALF + 10} y={-ROAD_HALF + 10} width={ROAD_HALF * 2 - 20} height={ROAD_HALF * 2 - 20} fill="none" stroke="#e8b93a" strokeOpacity={0.25} strokeDasharray="6 8" />
         {APPROACHES.map((a) => {
           // Label chip sits on the road itself, beyond the queue area, so camera windows never hide it.
           // keep the whole chip inside the visible area (chips are drawn at 1/scale so they stay legible)

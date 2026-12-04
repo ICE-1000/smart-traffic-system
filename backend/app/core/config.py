@@ -39,6 +39,9 @@ class Settings:
     timezone: str = os.getenv("TIMEZONE", "Africa/Lusaka")  # peak periods are defined in local time
     tick_seconds: float = float(os.getenv("TICK_SECONDS", "1.0"))
     persist_every_s: float = float(os.getenv("PERSIST_EVERY_S", "5"))
+    capture_every_s: float = float(os.getenv("CAPTURE_EVERY_S", "60"))  # 0 = only on demand
+    capture_dir: str = os.getenv("CAPTURE_DIR", str(ROOT / "data" / "captures"))
+    capture_keep: int = int(os.getenv("CAPTURE_KEEP", "24"))  # stored images per approach
     demo_seed: int = int(os.getenv("DEMO_SEED", "7"))
     intersection_id: str = os.getenv("INTERSECTION_ID", "INT-001")
     intersection_name: str = os.getenv("INTERSECTION_NAME", "Demo Intersection — Lusaka")

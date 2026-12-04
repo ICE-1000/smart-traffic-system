@@ -7,7 +7,7 @@ import { Field, PageGrid } from '../components/ui'
 import { useLiveData } from '../hooks/useLiveData'
 import { APPROACH_LABEL, clockSec, secs } from '../lib/format'
 import { api } from '../services/api'
-import type { Approach } from '../types/traffic'
+import type { Approach, TrafficState } from '../types/traffic'
 import { APPROACHES } from '../types/traffic'
 
 interface Timing {
@@ -16,9 +16,17 @@ interface Timing {
   yellow_s: number
   clearance_s: number
   preempt_min_green_s: number
+  green_intervals: Record<TrafficState, [number, number]>
   starvation_s: number
   max_skip_s: number
 }
+
+const STATES: { state: TrafficState; label: string; colour: string }[] = [
+  { state: 'free', label: 'Free flow', colour: '#2ed47a' },
+  { state: 'moderate', label: 'Moderate', colour: '#ff9f1a' },
+  { state: 'congested', label: 'Congested', colour: '#ff4d4f' },
+]
+const STATE_LABEL: Record<TrafficState, string> = { free: 'free flow', moderate: 'moderate', congested: 'congested' }
 
 export function SimulationPage() {
   const { snapshot } = useLiveData()
@@ -64,11 +72,19 @@ export function SimulationPage() {
     api.post('/api/simulation/preempt', pre).then(() => setMsg({ ok: true, text: `Pre-emption requested for ${APPROACH_LABEL[pre.approach]}.` })).catch((e: Error) => setMsg({ ok: false, text: e.message }))
   const cancelPreempt = () => api.del('/api/simulation/preempt').catch(() => undefined)
   const ped = (a: Approach) => api.post('/api/simulation/pedestrian', { approach: a }).catch(() => undefined)
-  const numIn = (k: keyof Timing, label: string, step = 1) => (
+  const numIn = (k: Exclude<keyof Timing, 'green_intervals'>, label: string, step = 1) => (
     <Field label={label}>
       <input type="number" step={step} className="input num" value={timing?.[k] ?? ''} onChange={(e) => setTiming((t) => (t ? { ...t, [k]: Number(e.target.value) } : t))} />
     </Field>
   )
+
+  const setInterval_ = (s: TrafficState, i: 0 | 1, v: number) =>
+    setTiming((t) => {
+      if (!t) return t
+      const iv: [number, number] = [...t.green_intervals[s]]
+      iv[i] = v
+      return { ...t, green_intervals: { ...t.green_intervals, [s]: iv } }
+    })
 
   return (
     <PageGrid className="grid gap-3 xl:grid-cols-[1.5fr_1fr]">
@@ -90,6 +106,11 @@ export function SimulationPage() {
               {sig.stage === 'green' && (
                 <div className="num text-txt-dim">
                   min-green left {sig.remaining_min_green_s.toFixed(0)}s · max-green left {sig.remaining_max_green_s.toFixed(0)}s
+                </div>
+              )}
+              {sig.stage === 'green' && sig.green_state && sig.green_interval_s && (
+                <div className="num" style={{ color: STATES.find((x) => x.state === sig.green_state)?.colour }}>
+                  {STATE_LABEL[sig.green_state]} interval {sig.green_interval_s[0]}–{sig.green_interval_s[1]}s
                 </div>
               )}
               {sig.target && <div className="num text-warn">→ switching to {APPROACH_LABEL[sig.target]}</div>}
@@ -125,13 +146,50 @@ export function SimulationPage() {
           {timing ? (
             <>
               <div className="grid grid-cols-2 gap-3">
-                {numIn('min_green_s', 'Min green (s)')}
-                {numIn('max_green_s', 'Max green (s)')}
+                {numIn('min_green_s', 'Overall min green (s)')}
+                {numIn('max_green_s', 'Overall max green (s)')}
                 {numIn('yellow_s', 'Yellow (s)', 0.5)}
                 {numIn('clearance_s', 'All-red clearance (s)', 0.5)}
                 {numIn('preempt_min_green_s', 'Pre-emption min green (s)')}
                 {numIn('starvation_s', 'Starvation limit (s)')}
                 {numIn('max_skip_s', 'Max skip of empty approach (s)')}
+              </div>
+              <div>
+                <span className="label">Green interval by traffic state (s)</span>
+                <table className="mt-1 w-full text-[11px]">
+                  <thead className="text-txt-dim">
+                    <tr>
+                      <th className="py-1 text-left font-normal">State</th>
+                      <th className="text-left font-normal">Min green</th>
+                      <th className="text-left font-normal">Max green</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {STATES.map(({ state, label, colour }) => (
+                      <tr key={state}>
+                        <td className="py-1 pr-2">
+                          <span className="flex items-center gap-1.5">
+                            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: colour }} />
+                            <span className="text-white">{label}</span>
+                          </span>
+                        </td>
+                        {([0, 1] as const).map((i) => (
+                          <td key={i} className="pr-2">
+                            <input
+                              type="number"
+                              className="input num w-full"
+                              value={timing.green_intervals?.[state]?.[i] ?? ''}
+                              onChange={(e) => setInterval_(state, i, Number(e.target.value))}
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="mt-1 text-[10px] text-txt-mute">
+                  Min / max green above are overall limits; each interval is kept inside them.
+                </p>
               </div>
               <button className="btn btn-primary" onClick={saveTiming}>
                 <Save size={12} /> Apply
@@ -139,8 +197,10 @@ export function SimulationPage() {
               {msg && <div className={`text-[12px] ${msg.ok ? 'text-ok' : 'text-crit'}`}>{msg.text}</div>}
               <p className="text-[10px] leading-relaxed text-txt-mute">
                 Phasing: strict split phasing — one approach green at a time; every tick the engine asserts that no conflicting approaches are non-red.
-                A green is held while its queue discharges and ends when the queue clears, at max green, or by the fairness rule; the next green goes to the
-                highest-priority approach.
+                Each green's length follows the served approach's traffic state: free-flow approaches get short greens, congested ones long greens. The
+                interval is set when the green starts and is extended (never shortened) if the approach becomes more congested. Within it, a green is
+                held while its queue discharges and ends when the queue clears, at the interval's max, or by the fairness rule; the next green goes to
+                the highest-priority approach.
               </p>
             </>
           ) : (

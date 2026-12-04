@@ -25,12 +25,14 @@ import time
 from collections import deque
 from pathlib import Path
 
+import cv2
 import psutil
 from sqlalchemy import delete, select
 
 from backend.app.core.config import settings
 from backend.app.core.database import SessionLocal, check_database, run_migrations
 from backend.app.models import db
+from backend.app.services.captures import CaptureStore
 from backend.app.services.demo_source import DemoTrafficSource
 from backend.app.websocket.manager import ConnectionManager
 from cameras.configuration import is_sample, mask_credentials
@@ -42,6 +44,7 @@ from intelligence.incidents.detector import IncidentConfig, IncidentDetector
 from intelligence.priority.engine import PriorityConfig, PriorityEngine
 from intelligence.simulation.signal import SignalConfig, SignalSimulator
 from intelligence.types import APPROACHES, ApproachMeasurement
+from vision.processing.overlay import draw_overlay
 from vision.processing.service import VisionConfig, VisionService
 from vision.regions.config import RegionConfig
 
@@ -114,6 +117,8 @@ class TrafficRuntime:
         self.ai_selftest_jpg: bytes | None = None
         self.proc = psutil.Process()
         self.proc.cpu_percent(None)
+        self.captures = CaptureStore(Path(settings.capture_dir), keep=settings.capture_keep)
+        self._last_capture = 0.0
 
     # ------------------------------------------------------------ settings persistence
     def _new_comparison(self) -> ComparisonEngine:
@@ -312,6 +317,46 @@ class TrafficRuntime:
             })
         return out
 
+    # ------------------------------------------------------------ frames & captures
+    def frame_jpeg(self, camera_id: str, overlay: bool, max_width: int, quality: int = 72) -> tuple[bytes | None, int | None]:
+        """Latest frame of a camera as JPEG (optionally with regions + detections drawn)."""
+        rx = self.cameras.receiver(camera_id)
+        fr = rx.latest() if rx else None
+        if fr is None:
+            return None, None
+        img = fr.image
+        if img.shape[1] > max_width:
+            img = cv2.resize(img, (max_width, int(img.shape[0] * max_width / img.shape[1])), interpolation=cv2.INTER_AREA)
+        if overlay:
+            w = self.vision.worker(camera_id)
+            img = draw_overlay(img, self.vision.regions.get(camera_id), w.labelled_detections() if w else [], sample=rx.sample)
+        elif rx.sample:
+            img = draw_overlay(img, None, [], sample=True)
+        ok, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+        return (jpg.tobytes() if ok else None), fr.seq
+
+    def capture(self, approach: str) -> dict | None:
+        """Save an annotated still of the approach's camera with the traffic state at that moment."""
+        cam = self.camera_for(approach)
+        if cam is None or not self.cameras.is_online(cam["id"]):
+            return None  # never store a stale frame from a camera that has gone offline
+        jpg, _ = self.frame_jpeg(cam["id"], overlay=True, max_width=1280, quality=82)
+        if jpg is None:
+            return None
+        row = (self.snapshot.get("approaches") or {}).get(approach) or {}
+        m, c = row.get("measurement") or {}, row.get("congestion") or {}
+        meta = {"approach": approach, "site_id": self.site["id"], "queue_count": m.get("queue_count"),
+                "queue_length_m": m.get("queue_length_m"), "category": c.get("category"),
+                "score": c.get("score"), "source": m.get("source"), "signal": row.get("signal")}
+        return self.captures.save(self.site["id"], approach, cam["id"], jpg, meta)
+
+    def capture_all(self) -> None:
+        for a in APPROACHES:
+            try:
+                self.capture(a)
+            except Exception:  # a failed capture must never disturb the runtime
+                log.exception("capture failed for %s", a)
+
     def start(self) -> None:
         self._task = asyncio.create_task(self._loop())
 
@@ -335,6 +380,9 @@ class TrafficRuntime:
                 if time.time() - self._last_persist >= settings.persist_every_s:
                     self._last_persist = time.time()
                     await asyncio.to_thread(self.persist)
+                if settings.capture_every_s > 0 and time.time() - self._last_capture >= settings.capture_every_s:
+                    self._last_capture = time.time()
+                    asyncio.create_task(asyncio.to_thread(self.capture_all))
             except Exception:  # keep the loop alive; surface the error
                 log.exception("runtime tick failed")
             self.tick_ms = (time.perf_counter() - t0) * 1000
