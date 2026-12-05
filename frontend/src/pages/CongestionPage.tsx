@@ -75,7 +75,7 @@ export function CongestionPage() {
       <div className="flex flex-col gap-3">
         <Panel title={<>Approach Comparison <SimBadge /></>}>
           <table className="w-full text-[12px]">
-            <thead className="text-[11px] uppercase tracking-wider text-txt-dim">
+            <thead className="text-[11px] text-txt-dim">
               <tr>
                 {['Approach', 'Waiting', 'Queue length', 'Avg wait', 'Arr / Dep (veh/min)', 'Delay / CI', 'Congestion score', 'Category'].map((h) => (
                   <th key={h} className="px-3 py-2 text-left font-normal">{h}</th>
@@ -142,8 +142,8 @@ export function CongestionPage() {
       <Panel title="Congestion Index (proposal benchmark)" bodyClassName="p-3 space-y-3">
         <p className="text-[11px] leading-relaxed text-txt-dim">
           CI = (actual − free-flow travel time) / free-flow travel time. At an approach: CI = mean delay of departed vehicles ÷ free-flow time over the
-          monitored section (camera queue-area length, else the default below). TTI = 1 + CI. The free-flow speed should come from off-peak moving-car runs
-          (Field Surveys). The congestion score (0–100) is the operational measure used for priority; CI is the benchmarking measure for the report.
+          monitored section (camera queue-area length, else the default below). TTI = 1 + CI. The free-flow speed should be measured
+          (e.g. off-peak moving-car runs). The congestion score (0–100) is the operational measure used for priority; CI is the benchmarking measure for the report.
         </p>
         {idx ? (
           <>

@@ -9,6 +9,7 @@ import { APPROACH_LABEL, clockSec, secs } from '../lib/format'
 import { api } from '../services/api'
 import type { Approach, TrafficState } from '../types/traffic'
 import { APPROACHES } from '../types/traffic'
+import { ScenarioView } from './simulation/ScenarioView'
 
 interface Timing {
   min_green_s: number
@@ -28,7 +29,7 @@ const STATES: { state: TrafficState; label: string; colour: string }[] = [
 ]
 const STATE_LABEL: Record<TrafficState, string> = { free: 'free flow', moderate: 'moderate', congested: 'congested' }
 
-export function SimulationPage() {
+function LiveSimulationView() {
   const { snapshot } = useLiveData()
   const [timing, setTiming] = useState<Timing | null>(null)
   const [rates, setRates] = useState<Record<Approach, number> | null>(null)
@@ -265,5 +266,40 @@ export function SimulationPage() {
         </Panel>
       </div>
     </PageGrid>
+  )
+}
+
+const SIM_TABS = [
+  { id: 'scenarios', label: 'Scenarios: smart vs fixed timer' },
+  { id: 'live', label: 'Live simulation & settings' },
+] as const
+
+export function SimulationPage() {
+  const [tab, setTab] = useState<(typeof SIM_TABS)[number]['id']>('scenarios')
+  return (
+    <div className="absolute inset-0 flex flex-col">
+      <div className="flex shrink-0 gap-1 border-b border-line-soft px-3 pt-2">
+        {SIM_TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px rounded-t border px-4 py-1.5 text-[13px] ${
+              tab === t.id ? 'border-line-soft border-b-ink-950 bg-ink-950 text-white' : 'border-transparent text-txt-dim hover:text-white'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {tab === 'scenarios' ? (
+          <PageGrid>
+            <ScenarioView />
+          </PageGrid>
+        ) : (
+          <LiveSimulationView />
+        )}
+      </div>
+    </div>
   )
 }

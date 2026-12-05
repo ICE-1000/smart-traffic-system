@@ -24,12 +24,12 @@ function finish(c: { ts: number; n: number; sums: Record<string, number> }): Ser
 }
 
 export const CHART = {
-  grid: '#173b70',
-  axis: '#5f7aa3',
-  tick: { fill: '#8fa6c9', fontSize: 10 },
+  grid: 'var(--chart-grid)',
+  axis: 'var(--chart-axis)',
+  tick: { fill: 'var(--chart-tick)', fontSize: 10 },
   tooltip: {
-    contentStyle: { background: '#081530', border: '1px solid #1d4f93', borderRadius: 0, fontSize: 11 },
-    labelStyle: { color: '#8fa6c9' },
+    contentStyle: { background: 'var(--chart-tip-bg)', border: '1px solid var(--chart-tip-border)', borderRadius: 0, fontSize: 11 },
+    labelStyle: { color: 'var(--chart-tick)' },
     itemStyle: { padding: 0 },
   },
 }

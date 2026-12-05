@@ -103,7 +103,7 @@ export function CaptureGallery({ approach, onClose }: { approach: Approach; onCl
                 <br />
                 {data.camera_id
                   ? `Images are saved automatically every ${Math.round(data.every_s)} s while the camera is online, or press Capture now.`
-                  : 'This approach has no camera configured — add one under Camera Management.'}
+                  : 'This approach has no camera configured — open the camera window on the Overview and use its settings (gear) to add one.'}
               </div>
             </div>
           ) : (

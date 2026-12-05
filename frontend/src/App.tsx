@@ -3,30 +3,25 @@ import { useHashRoute, type PageId } from './hooks/useHashRoute'
 import { LiveDataProvider } from './hooks/useLiveData'
 import { AppLayout } from './layouts/AppLayout'
 import { AnalyticsPage } from './pages/AnalyticsPage'
-import { CameraManagementPage } from './pages/CameraManagementPage'
-import { CongestionPage } from './pages/CongestionPage'
-import { EvaluationPage } from './pages/EvaluationPage'
 import { IncidentsPage } from './pages/IncidentsPage'
 import { LiveMonitoringPage } from './pages/LiveMonitoringPage'
 import { OverviewPage } from './pages/OverviewPage'
-import { PriorityPage } from './pages/PriorityPage'
+import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SimulationPage } from './pages/SimulationPage'
-import { SurveysPage } from './pages/SurveysPage'
 
 export default function App() {
   const [page, navigate] = useHashRoute()
   const pages: Record<PageId, React.ReactNode> = {
     overview: <OverviewPage onNavigate={navigate} />,
     live: <LiveMonitoringPage />,
-    cameras: <CameraManagementPage />,
-    analytics: <AnalyticsPage />,
-    congestion: <CongestionPage />,
-    priority: <PriorityPage />,
+    analytics: <AnalyticsPage tab="analytics" onNavigate={navigate} />,
+    congestion: <AnalyticsPage tab="congestion" onNavigate={navigate} />,
+    priority: <AnalyticsPage tab="priority" onNavigate={navigate} />,
     simulation: <SimulationPage />,
-    evaluation: <EvaluationPage />,
+    evaluation: <AnalyticsPage tab="evaluation" onNavigate={navigate} />,
     incidents: <IncidentsPage />,
-    surveys: <SurveysPage />,
+    reports: <ReportsPage />,
     settings: <SettingsPage />,
   }
   return (

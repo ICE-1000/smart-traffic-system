@@ -73,11 +73,11 @@ function Compare({ title, unit, a, f, pct, higherIsBetter = false, fmt = (x: num
       <div className="stat-title">{title}</div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div>
-          <div className="text-[10px] uppercase tracking-wider" style={{ color: ADAPTIVE }}>Adaptive</div>
+          <div className="text-[10px]" style={{ color: ADAPTIVE }}>Adaptive</div>
           <div className="num text-[22px] leading-tight text-white">{fmt(a)}<span className="ml-1 text-[11px] text-txt-dim">{unit}</span></div>
         </div>
         <div>
-          <div className="text-[10px] uppercase tracking-wider" style={{ color: FIXED }}>Fixed-time</div>
+          <div className="text-[10px]" style={{ color: FIXED }}>Fixed-time</div>
           <div className="num text-[22px] leading-tight text-txt">{fmt(f)}<span className="ml-1 text-[11px] text-txt-dim">{unit}</span></div>
         </div>
       </div>
@@ -260,7 +260,7 @@ export function EvaluationPage() {
 
       <Panel title="Saved Comparison Runs (this site)" bodyClassName="overflow-auto">
         <table className="w-full text-[12px]">
-          <thead className="text-[11px] uppercase tracking-wider text-txt-dim">
+          <thead className="text-[11px] text-txt-dim">
             <tr>
               {['Started', 'Length', 'Inputs', 'Mean delay A / F', 'Total delay A / F', 'Delay change', 'Throughput change'].map((h) => (
                 <th key={h} className="px-3 py-2 text-left font-normal">{h}</th>

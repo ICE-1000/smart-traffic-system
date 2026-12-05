@@ -3,7 +3,7 @@ import pytest
 
 from intelligence.congestion.engine import CongestionEngine
 from intelligence.evaluation.comparison import ComparisonEngine, FixedTimeController, FixedTimePlan
-from intelligence.evaluation.indices import DelayWindow, IndexConfig, congestion_index, free_flow_time_s
+from intelligence.evaluation.indices import DelayWindow, IndexConfig, congestion_index, density_vpkm, free_flow_time_s
 from intelligence.evaluation.surveys import count_accuracy, moving_car
 from intelligence.incidents.detector import IncidentConfig, IncidentDetector
 from intelligence.priority.engine import PriorityConfig, PriorityEngine
@@ -82,6 +82,13 @@ def test_congestion_index_definition():
     w.add(0, [10, 20, 15], "vision")
     r = w.result(1, 100, IndexConfig(free_flow_kmh=36))
     assert r["ci"] == 1.5 and r["tti"] == 2.5 and r["samples"] == 3
+
+
+def test_density_is_vehicles_per_km_of_section():
+    assert density_vpkm(5, 100) == pytest.approx(50)  # 5 vehicles on 100 m -> 50 veh/km
+    assert density_vpkm(9, 45) == pytest.approx(200)
+    assert density_vpkm(0, 100) == 0
+    assert density_vpkm(3, 0) == 0  # no section: no division by zero
 
 
 def test_delay_window_never_mixes_sources_and_expires():

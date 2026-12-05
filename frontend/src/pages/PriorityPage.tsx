@@ -48,7 +48,7 @@ export function PriorityPage() {
           <div className="flex items-center gap-4">
             <div>
               <div className="label">Prioritised approach</div>
-              <div className="num text-[34px] font-semibold leading-none" style={{ color: p.recommended ? APPROACH_COLOUR[p.recommended] : '#8fa6c9' }}>
+              <div className="num text-[34px] font-semibold leading-none" style={{ color: p.recommended ? APPROACH_COLOUR[p.recommended] : 'var(--chart-tick)' }}>
                 {p.recommended ? APPROACH_LABEL[p.recommended] : 'None'}
               </div>
             </div>
@@ -103,7 +103,7 @@ export function PriorityPage() {
 
       <Panel title="Decision Log" bodyClassName="overflow-auto">
         <table className="w-full text-[12px]">
-          <thead className="sticky top-0 bg-ink-900 text-[11px] uppercase tracking-wider text-txt-dim">
+          <thead className="sticky top-0 bg-ink-900 text-[11px] text-txt-dim">
             <tr>
               <th className="px-3 py-2 text-left font-normal">Time</th>
               <th className="px-3 text-left font-normal">Priority</th>

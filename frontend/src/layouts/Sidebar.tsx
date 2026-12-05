@@ -1,18 +1,13 @@
 import {
   AlertTriangle,
-  Cctv,
-  ClipboardList,
   ChartColumn,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Gauge,
-  Scale,
+  FileText,
   LayoutDashboard,
-  ListOrdered,
   MonitorPlay,
   Settings,
-  Signpost,
   TrafficCone,
   Waypoints,
   type LucideIcon,
@@ -45,36 +40,24 @@ export const NAV: Node[] = [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard },
       { id: 'live', label: 'Live Monitoring', icon: MonitorPlay },
       { id: 'incidents', label: 'Incidents & Alerts', icon: AlertTriangle },
-      {
-        key: 'intersection',
-        label: 'Intersection',
-        icon: Signpost,
-        children: [
-          { id: 'congestion', label: 'Congestion Analysis', icon: Gauge },
-          { id: 'priority', label: 'Priority Decisions', icon: ListOrdered },
-          { id: 'simulation', label: 'Signal Simulation', icon: Waypoints },
-          { id: 'evaluation', label: 'Evaluation', icon: Scale },
-        ],
-      },
+      { id: 'simulation', label: 'Signal Simulation', icon: Waypoints },
       { id: 'analytics', label: 'Traffic Analytics', icon: ChartColumn },
-      { id: 'surveys', label: 'Field Surveys', icon: ClipboardList },
+      { id: 'reports', label: 'Reports', icon: FileText },
     ],
   },
-  { id: 'cameras', label: 'Camera Management', icon: Cctv },
   { id: 'settings', label: 'System Settings', icon: Settings },
 ]
 
 export const PAGE_TRAIL: Record<PageId, string[]> = {
   overview: ['Smart Traffic', 'Overview'],
   live: ['Smart Traffic', 'Live Monitoring'],
-  congestion: ['Smart Traffic', 'Intersection', 'Congestion Analysis'],
-  priority: ['Smart Traffic', 'Intersection', 'Priority Decisions'],
-  simulation: ['Smart Traffic', 'Intersection', 'Signal Simulation'],
-  evaluation: ['Smart Traffic', 'Intersection', 'Evaluation'],
+  congestion: ['Smart Traffic', 'Traffic Analytics', 'Congestion'],
+  priority: ['Smart Traffic', 'Traffic Analytics', 'Priority Decisions'],
+  simulation: ['Smart Traffic', 'Signal Simulation'],
+  evaluation: ['Smart Traffic', 'Traffic Analytics', 'Evaluation'],
   incidents: ['Smart Traffic', 'Incidents & Alerts'],
-  surveys: ['Smart Traffic', 'Field Surveys'],
   analytics: ['Smart Traffic', 'Traffic Analytics'],
-  cameras: ['Devices', 'Camera Management'],
+  reports: ['Smart Traffic', 'Reports'],
   settings: ['System', 'System Settings'],
 }
 
@@ -86,7 +69,7 @@ interface Props {
 }
 
 export function Sidebar({ page, onNavigate, collapsed, onToggle }: Props) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ smart: true, intersection: true })
+  const [open, setOpen] = useState<Record<string, boolean>>({ smart: true })
 
   const render = (n: Node, depth: number) => {
     const pad = collapsed ? 0 : 14 + depth * 14
@@ -115,7 +98,8 @@ export function Sidebar({ page, onNavigate, collapsed, onToggle }: Props) {
       )
     }
     const Icon = n.icon
-    const active = page === n.id
+    // Congestion, Priority Decisions and Evaluation are tabs of Traffic Analytics
+    const active = page === n.id || (n.id === 'analytics' && (page === 'congestion' || page === 'priority' || page === 'evaluation'))
     return (
       <li key={n.id}>
         <button
@@ -123,7 +107,7 @@ export function Sidebar({ page, onNavigate, collapsed, onToggle }: Props) {
           onClick={() => onNavigate(n.id)}
           aria-current={active ? 'page' : undefined}
           className={`flex h-9 w-full items-center gap-2 text-[13px] transition-colors ${collapsed ? 'justify-center' : ''} ${
-            active ? 'bg-[#1d5fc4] text-white shadow-[inset_3px_0_0_#3cc4ff]' : 'text-txt-dim hover:bg-ink-800 hover:text-white'
+            active ? 'bg-[var(--nav-active)] text-white' : 'text-txt-dim hover:bg-ink-800 hover:text-white'
           }`}
           style={{ paddingLeft: pad }}
         >

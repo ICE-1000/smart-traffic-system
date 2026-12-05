@@ -49,7 +49,7 @@ export function TrafficStatePanel({ className = '' }: { className?: string }) {
               const lit = LAMPS.find((l) => l.state === state)
               return (
                 <div key={a} className="flex min-h-0 flex-col items-center gap-1">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-white">{APPROACH_LABEL[a]}</div>
+                  <div className="text-[11px] font-semibold text-white">{APPROACH_LABEL[a]}</div>
                   <div
                     className="flex min-h-0 flex-1 flex-col items-center justify-evenly rounded-md border border-[#2a3a55] bg-[#0b0f17] px-2 py-1"
                     title={noData ? 'No camera data' : `${lit?.label} · congestion score ${st.congestion.score.toFixed(0)}`}
@@ -68,7 +68,7 @@ export function TrafficStatePanel({ className = '' }: { className?: string }) {
                       )
                     })}
                   </div>
-                  <div className="text-[11px] font-semibold" style={{ color: lit?.colour ?? '#8fa6c9' }}>
+                  <div className="text-[11px] font-semibold" style={{ color: lit?.colour ?? 'var(--chart-tick)' }}>
                     {lit?.label ?? 'No data'}
                   </div>
                   <div className="num text-[10px] text-txt-mute">{noData ? '—' : `${st.measurement.queue_count} queued`}</div>

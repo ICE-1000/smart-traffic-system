@@ -24,6 +24,8 @@ export interface Measurement {
   pedestrian_request: boolean
   source: DataSource
   pedestrians_in_view: number
+  /** vehicles inside the monitored section; null = all vehicles in view */
+  vehicles_in_section?: number | null
 }
 
 export interface Congestion {
@@ -41,6 +43,10 @@ export interface ApproachIndices {
   tti: number | null
   section_m: number
   free_flow_s: number | null
+  /** vehicles in the monitored section (density numerator) */
+  vehicles_in_section?: number | null
+  /** traffic density: vehicles per km of section */
+  density_vpkm?: number | null
 }
 
 export interface ApproachState {

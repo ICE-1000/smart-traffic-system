@@ -1,4 +1,4 @@
-import { CameraOff, Maximize2, X } from 'lucide-react'
+import { CameraOff, Maximize2, Settings, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { APPROACH_LABEL, CATEGORY_COLOUR, CATEGORY_LABEL } from '../lib/format'
 import type { ApproachState, CameraInfo, VisionStats } from '../types/traffic'
@@ -41,13 +41,17 @@ interface Props {
   title: string
   onClose?: () => void
   onMaximise?: () => void
+  /** opens this camera's settings (address, processing, detection regions) */
+  onSettings?: () => void
   className?: string
   overlay?: boolean
   maxWidth?: number
+  /** stretch to the parent's height (video area grows) instead of a fixed 16:9 video */
+  fill?: boolean
 }
 
 /** Floating camera window, styled after the reference's video pop-ups. */
-export function CameraPanel({ camera, approach, title, onClose, onMaximise, className = '', overlay = true, maxWidth = 640 }: Props) {
+export function CameraPanel({ camera, approach, title, onClose, onMaximise, onSettings, className = '', overlay = true, maxWidth = 640, fill = false }: Props) {
   const online = camera?.status === 'online'
   // Re-open the MJPEG connection whenever the camera comes back online.
   const [epoch, setEpoch] = useState(0)
@@ -58,29 +62,34 @@ export function CameraPanel({ camera, approach, title, onClose, onMaximise, clas
   const source = approach?.measurement.source
   const v = camera?.vision
   return (
-    <div className={`flex flex-col border border-[#2f7fe0] bg-ink-950/95 shadow-[0_0_14px_rgba(47,127,224,0.35)] ${className}`}>
-      <div className="flex h-[26px] shrink-0 items-center justify-between bg-[#1a4f9c]/80 px-2 text-[12px] text-white">
+    <div className={`cam-panel flex flex-col overflow-hidden rounded-md border border-line bg-ink-900 ${fill ? 'h-full' : ''} ${className}`}>
+      <div className="flex h-[26px] shrink-0 items-center justify-between border-b border-line-soft px-2 text-[12px] text-white">
         <span className="truncate">{title}</span>
         <div className="flex items-center gap-1.5">
+          {onSettings && (
+            <button onClick={onSettings} title={camera ? 'Camera settings' : 'Set up a camera for this road'} className="text-txt-dim hover:text-white">
+              <Settings size={13} />
+            </button>
+          )}
           {onMaximise && (
             <button onClick={onMaximise} title="Open in Live Monitoring" className="text-txt-dim hover:text-white">
               <Maximize2 size={12} />
             </button>
           )}
           {onClose && (
-            <button onClick={onClose} title="Hide window" className="text-[#ff6b6b] hover:text-white">
+            <button onClick={onClose} title="Hide window" className="text-txt-dim hover:text-white">
               <X size={14} />
             </button>
           )}
         </div>
       </div>
-      <div className="relative aspect-video w-full overflow-hidden bg-black">
+      <div className={`cam-video relative w-full overflow-hidden bg-black ${fill ? 'min-h-0 flex-1' : 'aspect-video'}`}>
         {online && camera ? (
           <img key={epoch} src={`${cameraStreamUrl(camera.id, overlay, maxWidth)}&e=${epoch}`} alt={`${camera.name} live feed`} className="h-full w-full object-contain" />
         ) : (
           <div className="no-signal flex h-full w-full flex-col items-center justify-center gap-1.5 text-center">
             <CameraOff size={22} className="text-txt-mute" />
-            <div className="num text-[13px] tracking-[0.2em] text-txt-dim">NO SIGNAL</div>
+            <div className="text-[13px] text-txt-dim">No signal</div>
             <div className="max-w-[85%] text-[10px] leading-snug text-txt-mute">
               {camera ? `${camera.id} · ${camera.detail}` : 'No camera assigned to this approach'}
             </div>

@@ -91,7 +91,7 @@ export function IncidentsPage() {
 
         <Panel title="Incident Log" bodyClassName="overflow-auto max-h-[520px]">
           <table className="w-full text-[12px]">
-            <thead className="sticky top-0 bg-ink-900 text-[11px] uppercase tracking-wider text-txt-dim">
+            <thead className="sticky top-0 bg-ink-900 text-[11px] text-txt-dim">
               <tr>
                 {['Started', 'Duration', 'Type', 'Approach', 'Details', ''].map((h) => <th key={h} className="px-3 py-2 text-left font-normal">{h}</th>)}
               </tr>

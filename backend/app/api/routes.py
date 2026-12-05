@@ -308,6 +308,33 @@ def priority_history(limit: int = Query(30, ge=1, le=500)) -> list[dict]:
                  "rule": r.rule, "reason": r.reason} for r in rows]
 
 
+# ---------------------------------------------------------------- scenarios
+_scenario_cache: dict[tuple, dict] = {}
+
+
+@router.get("/simulation/scenarios", tags=["simulation"])
+def list_scenarios() -> list[dict]:
+    """Traffic scenarios that replay the smart controller next to a fixed timer (simulation only)."""
+    from intelligence.simulation.scenarios import catalogue
+
+    return catalogue()
+
+
+@router.get("/simulation/scenarios/{scenario_id}", tags=["simulation"])
+def run_scenario(scenario_id: str) -> dict:
+    """Run one scenario with the live priority / signal / congestion settings. Simulation only."""
+    from intelligence.simulation import scenarios
+
+    if scenario_id not in scenarios.SCENARIO_BY_ID:
+        raise HTTPException(404, "Unknown scenario")
+    key = (scenario_id, repr(runtime.priority.config), repr(runtime.sim.config), repr(runtime.congestion.config))
+    if key not in _scenario_cache:
+        if len(_scenario_cache) > 12:
+            _scenario_cache.clear()
+        _scenario_cache[key] = scenarios.run(scenario_id, runtime.priority.config, runtime.sim.config, runtime.congestion)
+    return _scenario_cache[key]
+
+
 # ---------------------------------------------------------------- simulation
 @router.get("/simulation/state", tags=["simulation"])
 def simulation_state() -> dict:

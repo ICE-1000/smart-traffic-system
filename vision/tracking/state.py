@@ -194,6 +194,7 @@ class ApproachTracker:
         waits = [t - tr.queued_since for tr in queued if tr.queued_since is not None]
         moving = [tr for tr in live if tr.speed(self.s.speed_window_s) >= self.s.queue_speed]
         heavy = sum(1 for tr in live if tr.cls in HEAVY_CLASSES)
+        in_section = sum(1 for tr in live if tr.state in ("queued", "approaching"))
         window = min(self.s.rate_window_s, max(1.0, t - (self.started_at or t)))
         return ApproachMeasurement(
             approach=self.approach,  # type: ignore[arg-type]
@@ -210,6 +211,7 @@ class ApproachTracker:
             pedestrian_request=False,
             source="vision",
             pedestrians_in_view=self.pedestrians_in_view,
+            vehicles_in_section=in_section,
         )
 
     def drain_delays(self) -> list[float]:

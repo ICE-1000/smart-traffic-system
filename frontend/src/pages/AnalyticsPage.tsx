@@ -1,8 +1,14 @@
 import { Download, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { QueuePanel } from '../components/overview/QueuePanel'
+import { TrafficStatePanel } from '../components/overview/TrafficStatePanel'
 import { Panel, Waiting } from '../components/Panel'
 import { PageGrid } from '../components/ui'
+import type { PageId } from '../hooks/useHashRoute'
+import { CongestionPage } from './CongestionPage'
+import { EvaluationPage } from './EvaluationPage'
+import { PriorityPage } from './PriorityPage'
 import { APPROACH_COLOUR, APPROACH_LABEL, clock } from '../lib/format'
 import { CHART } from '../lib/series'
 import { api } from '../services/api'
@@ -28,7 +34,8 @@ const fmtTick = (minutes: number) => (v: number) =>
     : clock(v)
 
 /** Historical charts from the database (/api/traffic/history). */
-export function AnalyticsPage() {
+/** Trends tab: live traffic-state + queue panels, then history charts for a chosen time range. */
+function TrendsView() {
   const [range, setRange] = useState(RANGES[0])
   const [data, setData] = useState<History | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -75,6 +82,10 @@ export function AnalyticsPage() {
 
   return (
     <PageGrid>
+      <div className="mb-3 grid gap-3 xl:grid-cols-2">
+        <TrafficStatePanel className="h-[300px]" />
+        <QueuePanel className="h-[300px]" />
+      </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="mr-2 text-[12px] text-txt-dim">Time range</span>
         {RANGES.map((r) => (
@@ -90,7 +101,7 @@ export function AnalyticsPage() {
         </a>
         <span className="ml-auto text-[11px] text-txt-dim">
           {rows.length} buckets of {range.bucket}s
-          {measured && <span className="ml-2 border border-ok/60 bg-ok/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-ok">Camera data</span>}
+          {measured && <span className="ml-2 border border-ok/60 bg-ok/10 px-1.5 py-px text-[10px] font-semibold text-ok">Camera data</span>}
           {simulated && <span className="sim-badge ml-2">Contains simulated data</span>}
         </span>
       </div>
@@ -313,5 +324,39 @@ function ForecastPanel() {
         </>
       )}
     </Panel>
+  )
+}
+
+const TABS: { id: PageId; label: string }[] = [
+  { id: 'analytics', label: 'Trends' },
+  { id: 'congestion', label: 'Congestion' },
+  { id: 'priority', label: 'Priority Decisions' },
+  { id: 'evaluation', label: 'Evaluation' },
+]
+
+/**
+ * Traffic Analytics: Trends, Congestion analysis, Priority Decisions and Evaluation (smart vs fixed) as tabs.
+ * Each tab keeps its own address (#/analytics, #/congestion, #/priority, #/evaluation) so old links still work.
+ */
+export function AnalyticsPage({ tab, onNavigate }: { tab: PageId; onNavigate: (p: PageId) => void }) {
+  return (
+    <div className="absolute inset-0 flex flex-col">
+      <div className="flex shrink-0 gap-1 border-b border-line-soft px-3 pt-2">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => onNavigate(t.id)}
+            className={`-mb-px rounded-t border px-4 py-1.5 text-[13px] ${
+              tab === t.id ? 'border-line-soft border-b-ink-950 bg-ink-950 text-white' : 'border-transparent text-txt-dim hover:text-white'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {tab === 'congestion' ? <CongestionPage /> : tab === 'priority' ? <PriorityPage /> : tab === 'evaluation' ? <EvaluationPage /> : <TrendsView />}
+      </div>
+    </div>
   )
 }

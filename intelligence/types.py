@@ -42,6 +42,8 @@ class ApproachMeasurement:
     pedestrian_request: bool = False
     source: MeasurementSource = "demo"
     pedestrians_in_view: int = 0
+    # vehicles inside the monitored section (approach + queue regions); None = every vehicle in view is on it
+    vehicles_in_section: int | None = None
 
     @classmethod
     def no_data(cls, approach: "Approach") -> "ApproachMeasurement":

@@ -1,6 +1,7 @@
-import { Bell, ChevronDown, User } from 'lucide-react'
+import { Bell, ChevronDown, Moon, Sun, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLiveData } from '../hooks/useLiveData'
+import { useTheme } from '../hooks/useTheme'
 import { clockSec } from '../lib/format'
 
 function useNow() {
@@ -16,6 +17,7 @@ export function TopBar() {
   const now = useNow()
   const { snapshot, wsStatus, lastMessageAt } = useLiveData()
   const [bellOpen, setBellOpen] = useState(false)
+  const { theme, toggle } = useTheme()
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -43,11 +45,11 @@ export function TopBar() {
 
   const d = new Date(now)
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-line-soft bg-ink-950 px-4">
+    <header className="flex h-12 shrink-0 items-center justify-between border-b border-line-soft bg-ink-900 px-4">
       <div className="flex items-center gap-3">
         <div className="flex items-baseline gap-1.5 select-none" title="Smart Traffic Management and Intelligent Transportation System for Lusaka CBD">
-          <span className="font-din text-[22px] font-bold italic tracking-wide text-white">SMART TRAFFIC</span>
-          <span className="font-din text-[22px] font-bold italic tracking-wide text-sky-accent">ITS</span>
+          <span className="text-[17px] font-semibold text-white">Smart Traffic</span>
+          <span className="text-[17px] font-semibold text-sky-accent">ITS</span>
         </div>
         <span className="hidden border-l border-line-soft pl-3 text-[11px] leading-tight text-txt-dim md:block">
           Smart Traffic Management and Intelligent
@@ -67,11 +69,19 @@ export function TopBar() {
             {d.toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
           </div>
         </div>
+        <button
+          onClick={toggle}
+          className="grid h-8 w-8 place-items-center rounded text-txt-dim hover:bg-ink-800 hover:text-white"
+          title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+        >
+          {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
+        </button>
         <div className="relative" ref={ref}>
           <button onClick={() => setBellOpen((o) => !o)} className="relative grid h-8 w-8 place-items-center text-txt-dim hover:text-white" title="Notifications">
             <Bell size={17} />
             {alerts.length > 0 && (
-              <span className="num absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-crit px-1 text-[10px] text-white">
+              <span className="num absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-crit px-1 text-[10px] text-snow">
                 {alerts.length}
               </span>
             )}

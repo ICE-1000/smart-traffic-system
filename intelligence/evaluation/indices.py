@@ -17,6 +17,10 @@ is the free-flow time plus the junction delay, so
   the Field Surveys page (FHWA practice: free-flow speed from off-peak
   conditions). The default 40 km/h is a placeholder.
 
+Density (separate measure, not part of CI):
+
+    density (veh/km) = vehicles inside the monitored section / section length (km)
+
 No congested / uncongested thresholds are imposed: CI and TTI are reported
 as numbers and compared between periods and with the corridor CI from the
 moving-car surveys.
@@ -52,6 +56,11 @@ def free_flow_time_s(section_m: float, free_flow_kmh: float) -> float:
 
 def congestion_index(mean_delay_s: float, section_m: float, free_flow_kmh: float) -> float:
     return mean_delay_s / free_flow_time_s(section_m, free_flow_kmh)
+
+
+def density_vpkm(vehicles: int, section_m: float) -> float:
+    """Traffic density: vehicles in the section per km of road."""
+    return vehicles / section_m * 1000.0 if section_m > 0 else 0.0
 
 
 class DelayWindow:

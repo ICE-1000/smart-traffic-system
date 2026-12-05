@@ -39,7 +39,7 @@ from cameras.configuration import is_sample, mask_credentials
 from cameras.manager import CameraManager
 from intelligence.congestion.engine import CongestionConfig, CongestionEngine
 from intelligence.evaluation.comparison import ComparisonEngine, FixedTimePlan
-from intelligence.evaluation.indices import DelayWindow, IndexConfig
+from intelligence.evaluation.indices import DelayWindow, IndexConfig, density_vpkm
 from intelligence.incidents.detector import IncidentConfig, IncidentDetector
 from intelligence.priority.engine import PriorityConfig, PriorityEngine
 from intelligence.simulation.signal import SignalConfig, SignalSimulator
@@ -434,6 +434,11 @@ class TrafficRuntime:
             section = regions.get("queue_length_m") or self.index_cfg.default_section_m
             self.indices[a] = self.delay_windows[a].result(now_wall, section, self.index_cfg) if ms[a].source != "none" else \
                 {"samples": 0, "mean_delay_s": None, "ci": None, "tti": None, "section_m": section, "free_flow_s": None}
+            if ms[a].source != "none":
+                n_sec = ms[a].vehicles_in_section if ms[a].vehicles_in_section is not None else ms[a].vehicles_in_view
+                self.indices[a].update(vehicles_in_section=n_sec, density_vpkm=round(density_vpkm(n_sec, section), 1))
+            else:
+                self.indices[a].update(vehicles_in_section=None, density_vpkm=None)
         self.comparison.step(dt, ms)
         green_elapsed = {a: (self.sim.green_elapsed if self.sim.stage == "green" and a == self.sim.current else 0.0)
                          for a in APPROACHES}

@@ -20,8 +20,8 @@ export function DirectionGauge({ approaches, window }: { approaches: Record<Appr
       <text x={cx} y={11} textAnchor="middle" fontSize={11} className="fill-txt font-din">
         {window}
       </text>
-      <circle cx={cx} cy={cy} r={r + 14} fill="none" stroke="#173b70" strokeWidth={1} />
-      <circle cx={cx} cy={cy} r={r - 14} fill="none" stroke="#173b70" strokeWidth={1} />
+      <circle cx={cx} cy={cy} r={r + 14} fill="none" stroke="var(--chart-grid)" strokeWidth={1} />
+      <circle cx={cx} cy={cy} r={r - 14} fill="none" stroke="var(--chart-grid)" strokeWidth={1} />
       {(Object.keys(ANGLE) as Approach[]).map((a) => {
         const st = approaches[a]
         const c = ANGLE[a]

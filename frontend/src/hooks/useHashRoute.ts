@@ -3,18 +3,17 @@ import { useEffect, useState } from 'react'
 export type PageId =
   | 'overview'
   | 'live'
-  | 'cameras'
   | 'analytics'
   | 'congestion'
   | 'priority'
   | 'simulation'
   | 'evaluation'
   | 'incidents'
-  | 'surveys'
+  | 'reports'
   | 'settings'
 
 const PAGES: PageId[] = [
-  'overview', 'live', 'cameras', 'analytics', 'congestion', 'priority', 'simulation', 'evaluation', 'incidents', 'surveys', 'settings',
+  'overview', 'live', 'analytics', 'congestion', 'priority', 'simulation', 'evaluation', 'incidents', 'reports', 'settings',
 ]
 
 const read = (): PageId => {

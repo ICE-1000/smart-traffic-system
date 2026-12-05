@@ -9,7 +9,7 @@ export function StatusRow({ label, state, value, hint }: { label: string; state:
   return (
     <div className="flex items-center justify-between gap-3 border-b border-line-soft/50 py-2 last:border-0" title={hint}>
       <span className="flex items-center gap-2 text-txt">
-        <span className={`h-2 w-2 rounded-full ${DOT[state]} ${state === 'ok' ? 'shadow-[0_0_6px_#2ed47a]' : ''}`} />
+        <span className={`h-2 w-2 rounded-full ${DOT[state]}`} />
         {label}
       </span>
       <span className="num text-right text-[12px] text-txt-dim">{value}</span>
@@ -24,7 +24,7 @@ export function StatusDot({ state }: { state: Health }) {
 export function CategoryTag({ category }: { category: CongestionCategory }) {
   const c = CATEGORY_COLOUR[category]
   return (
-    <span className="inline-block whitespace-nowrap border px-1.5 text-[10px] font-semibold uppercase tracking-wider" style={{ color: c, borderColor: `${c}88`, background: `${c}14` }}>
+    <span className="inline-block whitespace-nowrap rounded border px-1.5 text-[10px] font-medium" style={{ color: c, borderColor: `${c}88`, background: `${c}14` }}>
       {CATEGORY_LABEL[category]}
     </span>
   )

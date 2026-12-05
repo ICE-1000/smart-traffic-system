@@ -55,7 +55,7 @@ function AiSelfTest() {
     <div className="space-y-2 border-t border-line-soft pt-3">
       <div className="flex items-center gap-2">
         <span className="text-[12px] text-white">Model self-test</span>
-        <span className={`text-[11px] font-semibold uppercase tracking-wider ${colour}`}>
+        <span className={`text-[11px] font-semibold ${colour}`}>
           {st ? (st.status === 'not_run' ? 'not run' : st.status) : '…'}
         </span>
         <button className="btn ml-auto py-0.5" onClick={run} disabled={st?.status === 'running'}>
@@ -123,12 +123,12 @@ function SitesPanel({ activeId }: { activeId: string }) {
       bodyClassName="p-3 space-y-3"
     >
       <table className="w-full text-[12px]">
-        <thead className="text-[11px] uppercase tracking-wider text-txt-dim">
+        <thead className="text-[11px] text-txt-dim">
           <tr>{['ID', 'Name', 'Corridor', 'Control type', 'Description', ''].map((h) => <th key={h} className="py-1.5 pr-3 text-left font-normal">{h}</th>)}</tr>
         </thead>
         <tbody>
           {sites.map((x) => (
-            <tr key={x.id} className={`border-t border-line-soft/60 ${x.id === activeId ? 'bg-[#1d5fc4]/20' : ''}`}>
+            <tr key={x.id} className={`border-t border-line-soft/60 ${x.id === activeId ? 'bg-[#2563eb]/20' : ''}`}>
               <td className="num whitespace-nowrap py-1.5 pr-3 text-white">{x.id}</td>
               <td className="pr-3">{x.name}{x.id === activeId && <span className="ml-2 text-[10px] font-semibold text-ok">ACTIVE</span>}</td>
               <td className="whitespace-nowrap pr-3 text-txt-dim">{x.corridor ?? '—'}</td>
@@ -254,13 +254,13 @@ export function SettingsPage() {
         </table>
         <p className="px-3 py-2 text-[10px] leading-relaxed text-txt-mute">
           Benchmark on your laptop with <span className="font-mono">python scripts/benchmark.py</span>. If ms/frame × feeds × fps approaches 1000 ms, lower the
-          processing fps or width per camera (Camera Management) or the AI image size below.
+          processing fps or width per camera (gear on each camera window) or the AI image size below.
         </p>
       </Panel>
 
       <Panel title="Data Source" bodyClassName="p-3 space-y-2">
         {MODES.map((m) => (
-          <label key={m.id} className={`flex cursor-pointer gap-3 border p-2 ${snapshot.data_source_mode === m.id ? 'border-sky-accent bg-[#1565c0]/20' : 'border-line-soft'}`}>
+          <label key={m.id} className={`flex cursor-pointer gap-3 border p-2 ${snapshot.data_source_mode === m.id ? 'border-sky-accent bg-[#2563eb]/20' : 'border-line-soft'}`}>
             <input type="radio" name="ds" checked={snapshot.data_source_mode === m.id} onChange={() => setMode(m.id)} />
             <span>
               <span className="block text-[12px] text-white">{m.label}</span>

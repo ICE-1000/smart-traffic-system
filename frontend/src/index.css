@@ -4,6 +4,193 @@
 
 :root {
   color-scheme: dark;
+  /* dark theme (default) — RGB channels, used by tailwind.config.js */
+  --ink-950: 5 13 31;
+  --ink-900: 8 21 48;
+  --ink-850: 10 26 58;
+  --ink-800: 13 33 71;
+  --ink-700: 18 48 100;
+  --ink-600: 26 65 127;
+  --line: 29 79 147;
+  --line-soft: 23 59 112;
+  --line-glow: 47 127 224;
+  --accent: 60 196 255;
+  --num: 255 194 61;
+  --ok: 46 212 122;
+  --warn: 255 176 32;
+  --crit: 255 77 79;
+  --txt: 230 238 252;
+  --txt-dim: 143 166 201;
+  --txt-mute: 95 122 163;
+  --strong: 255 255 255;
+  --primary: #1565c0;
+  --primary-hover: #1e78e0;
+  --nav-active: #1d5fc4;
+  --scrollbar: #1d4f93;
+  --no-signal: #060d1c;
+
+  /* charts */
+  --chart-grid: #173b70;
+  --chart-axis: #5f7aa3;
+  --chart-tick: #8fa6c9;
+  --chart-tip-bg: #081530;
+  --chart-tip-border: #1d4f93;
+
+  /* roundabout map */
+  --map-bg: #10264d;
+  --map-block: #0b1c3d;
+  --map-block-edge: #16326a;
+  --map-road: #1b2638;
+  --map-grass: #173f2d;
+  --map-grass-light: #1d4a35;
+  --map-hedge: #2a6b4a;
+  --map-path: #3b4a60;
+  --map-marking: #c8d3e6;
+  --map-chip: #071330;
+  --map-chip-edge: #2f7fe0;
+  --map-chip-sub: #8fa6c9;
+  --map-water: #164a7a;
+  --map-water-edge: #4d6a8c;
+  --map-fountain-ring: #3cc4ff;
+  --map-flower: #c0577a;
+  --map-kerb: #e8b93a;
+  --map-kerb-dash: #0b0f17;
+  --map-kerb-opacity: 0.85;
+  --map-vehicle-edge: #050d1f;
+}
+
+/* light theme: the bright option, switched from the sun/moon button in the top bar */
+html.light {
+  color-scheme: light;
+  --ink-950: 241 244 249;
+  --ink-900: 255 255 255;
+  --ink-850: 248 250 252;
+  --ink-800: 241 245 249;
+  --ink-700: 226 232 240;
+  --ink-600: 203 213 225;
+  --line: 214 221 232;
+  --line-soft: 229 234 241;
+  --line-glow: 37 99 235;
+  --accent: 37 99 235;
+  --num: 180 110 10;
+  --ok: 22 150 80;
+  --warn: 196 120 0;
+  --crit: 220 38 38;
+  --txt: 30 41 59;
+  --txt-dim: 82 96 117;
+  --txt-mute: 120 133 152;
+  --strong: 15 23 42;
+  --primary: #2563eb;
+  --primary-hover: #3b74f0;
+  --nav-active: #e2e8f0;
+  --scrollbar: #c3ccd9;
+  --no-signal: #e9edf3;
+
+  --chart-grid: #e2e8f0;
+  --chart-axis: #94a3b8;
+  --chart-tick: #52607a;
+  --chart-tip-bg: #ffffff;
+  --chart-tip-border: #d6dde8;
+
+  /* light map: a daylight aerial view — asphalt, grass, trees and rooftops in natural colours */
+  --map-bg: #e7e4dc;
+  --map-block: #d8d3c9;
+  --map-block-edge: #c9c3b8;
+  --map-road: #62676e;
+  --map-grass: #8eae6c;
+  --map-grass-light: #6f9450;
+  --map-hedge: #5d8443;
+  --map-path: #e8e1d1;
+  --map-marking: #ffffff;
+  --map-chip: #ffffff;
+  --map-chip-edge: #d5dbe4;
+  --map-chip-sub: #52607a;
+  --map-water: #7fb4d6;
+  --map-water-edge: #d9d2c2;
+  --map-fountain-ring: #ffffff;
+  --map-flower: #c9708d;
+  --map-kerb: #d6d1c6;
+  --map-kerb-dash: #d6d1c6;
+  --map-kerb-opacity: 1;
+  --map-vehicle-edge: #2b2f35;
+  --map-tree: #6a9149;
+  --map-tree-edge: #4f7436;
+}
+
+/* street trees, rooftop detail, car windows and surface grain exist only in the light (daylight) map */
+.map-trees,
+.map-roof-detail,
+.map-car-glass,
+.map-texture {
+  display: none;
+}
+
+/* light mode: the map reads like a daylight aerial photo, not a drawing */
+html.light .map-trees {
+  display: inline;
+  filter: drop-shadow(2px 3px 2px rgba(30, 40, 20, 0.28));
+}
+html.light .map-tree-0 { fill: url(#map-tree-g0); stroke: none; }
+html.light .map-tree-1 { fill: url(#map-tree-g1); stroke: none; }
+html.light .map-tree-2 { fill: url(#map-tree-g2); stroke: none; }
+html.light .map-roof-detail,
+html.light .map-texture {
+  display: inline;
+}
+html.light .map-texture {
+  mix-blend-mode: multiply;
+  opacity: 0.4;
+}
+html.light .map-lawn {
+  fill: url(#map-lawn);
+}
+html.light .map-car-glass {
+  display: inline;
+  fill: #1e2933;
+  opacity: 0.7;
+}
+html.light .map-blocks {
+  filter: drop-shadow(4px 5px 3px rgba(40, 35, 25, 0.22));
+}
+html.light .map-roof-0 { fill: #d9d4ca; }
+html.light .map-roof-1 { fill: #cfd2d6; }
+html.light .map-roof-2 { fill: #e1dbcf; }
+html.light .map-roof-3 { fill: #c8c2b6; }
+html.light .map-kerb {
+  stroke-width: 2px;
+}
+html.light .map-kerb-dash {
+  display: none;
+}
+html.light .map-hedge-ring {
+  stroke-dasharray: none;
+  stroke-width: 6px;
+  opacity: 0.8;
+}
+html.light .map-shrub {
+  filter: drop-shadow(1px 2px 1px rgba(30, 40, 20, 0.3));
+}
+html.light .map-marking {
+  stroke-opacity: 0.85;
+}
+html.light .map-vehicle {
+  filter: saturate(0.75) drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.3));
+}
+html.light .map-chip-sub {
+  filter: brightness(0.72);
+}
+html.light .map-chip {
+  filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.18));
+}
+
+/* light mode: camera windows sit softly on the bright page — the area around the footage is a light
+   matte instead of black bars, so only the video itself is dark */
+html.light .cam-panel {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+html.light .cam-video {
+  background: #e4e8ee;
+  box-shadow: inset 0 0 0 1px #d8dee6;
 }
 
 html,
@@ -19,71 +206,53 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #1d4f93 transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 
 @layer components {
-  /* Floating control-room panel (the blue-bordered boxes in the reference) */
+  /* Plain panel: one border, no glow */
   .panel {
-    @apply relative border border-line bg-ink-900/90;
-    box-shadow: inset 0 0 18px rgba(47, 127, 224, 0.18), 0 2px 10px rgba(0, 0, 0, 0.35);
+    @apply relative rounded-md border border-line bg-ink-900;
   }
-  .panel-corners::before,
-  .panel-corners::after {
-    content: '';
-    @apply pointer-events-none absolute h-2 w-2 border-sky-accent;
+  /* kept as a no-op so existing markup still works */
+  .panel-corners {
   }
-  .panel-corners::before {
-    @apply -left-px -top-px border-l-2 border-t-2;
-  }
-  .panel-corners::after {
-    @apply -bottom-px -right-px border-b-2 border-r-2;
-  }
-  /* Panel title bar: gradient strip + underline accent */
+  /* Panel title: plain text with a thin divider */
   .panel-head {
-    @apply flex h-8 items-center justify-between px-3 text-[13px] font-semibold tracking-wide text-white;
-    background: linear-gradient(90deg, rgba(40, 110, 210, 0.85) 0%, rgba(26, 65, 127, 0.35) 55%, rgba(10, 26, 58, 0) 100%);
-    border-bottom: 1px solid rgba(60, 196, 255, 0.35);
+    @apply flex h-9 items-center justify-between border-b border-line-soft px-3 text-[13px] font-medium text-white;
   }
   .stat-title {
-    @apply relative pb-1 text-[12px] font-semibold text-sky-accent;
-  }
-  .stat-title::after {
-    content: '';
-    @apply absolute bottom-0 left-0 h-px w-full;
-    background: linear-gradient(90deg, #3cc4ff, rgba(60, 196, 255, 0));
+    @apply pb-1 text-[12px] font-medium text-txt-dim;
   }
   .btn {
-    @apply inline-flex items-center gap-1.5 border border-line bg-ink-800 px-3 py-1 text-[12px] text-txt transition-colors hover:border-sky-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center gap-1.5 rounded border border-line bg-ink-800 px-3 py-1 text-[12px] text-txt transition-colors hover:border-sky-accent/70 hover:text-white disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-primary {
-    @apply border-sky-accent/70 bg-[#1565c0] text-white hover:bg-[#1e78e0];
+    @apply border-transparent bg-[var(--primary)] text-snow hover:bg-[var(--primary-hover)] hover:text-snow;
   }
   .tab {
-    @apply border border-line px-2 py-0.5 text-[11px] text-txt-dim hover:text-white;
+    @apply rounded border border-line px-2 py-0.5 text-[11px] text-txt-dim hover:text-white;
   }
   .tab-active {
-    @apply border-sky-accent bg-[#1565c0] text-white;
+    @apply border-transparent bg-[var(--primary)] text-snow;
   }
   .input {
-    @apply h-8 w-full border border-line bg-ink-950/70 px-2 text-[12px] text-txt outline-none placeholder:text-txt-mute focus:border-sky-accent;
+    @apply h-8 w-full rounded border border-line bg-ink-950 px-2 text-[12px] text-txt outline-none placeholder:text-txt-mute focus:border-sky-accent;
   }
   .label {
-    @apply mb-1 block text-[11px] uppercase tracking-wider text-txt-dim;
+    @apply mb-1 block text-[12px] text-txt-dim;
   }
   .num {
     @apply font-din tabular-nums;
   }
   .sim-badge {
-    @apply inline-flex items-center gap-1 border border-warn/60 bg-warn/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-warn;
+    @apply inline-flex items-center gap-1 rounded border border-warn/40 bg-warn/10 px-1.5 py-px text-[10px] font-medium text-warn;
   }
 }
 
 /* Offline camera "no signal" texture */
 .no-signal {
-  background-color: #060d1c;
-  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, rgba(29, 79, 147, 0.25) 0%, rgba(6, 13, 28, 0) 70%);
+  background-color: var(--no-signal);
 }
 
 .recharts-cartesian-axis-tick-value {

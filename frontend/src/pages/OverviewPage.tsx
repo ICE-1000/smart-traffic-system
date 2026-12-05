@@ -1,12 +1,9 @@
-import { Eye, Search, Waypoints, X } from 'lucide-react'
+import { Camera, Eye, Search, Waypoints, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CameraPanel } from '../components/CameraPanel'
+import { CameraSettings } from '../components/CameraSettings'
 import { IntersectionMap, ROAD_HALF } from '../components/IntersectionMap'
-import { BroadcastPanel } from '../components/overview/BroadcastPanel'
-import { TrafficStatePanel } from '../components/overview/TrafficStatePanel'
-import { QueuePanel } from '../components/overview/QueuePanel'
 import { SignalHead } from '../components/SignalHead'
-import { StatPanel } from '../components/StatPanel'
 import type { PageId } from '../hooks/useHashRoute'
 import { useLiveData } from '../hooks/useLiveData'
 import { APPROACH_LABEL, secs } from '../lib/format'
@@ -14,7 +11,7 @@ import { api } from '../services/api'
 import type { Approach, Site } from '../types/traffic'
 import { APPROACHES } from '../types/traffic'
 
-// Camera windows sit in the four quadrants around the junction, as in the reference.
+// Each approach's camera belongs to one of the four sections (quadrants) around the junction.
 const QUADRANT: Record<Approach, { h: 'left' | 'right'; v: 'top' | 'bottom' }> = {
   north: { h: 'left', v: 'top' },
   east: { h: 'right', v: 'top' },
@@ -36,7 +33,7 @@ function useStageSize<T extends HTMLElement>() {
 
 function SourceBadge({ source, hasDemo }: { source: string; hasDemo: boolean }) {
   if (source === 'vision')
-    return <span className="ml-2 self-center whitespace-nowrap border border-ok/60 bg-ok/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-ok">Camera + AI data</span>
+    return <span className="ml-2 self-center whitespace-nowrap border border-ok/60 bg-ok/10 px-1.5 py-px text-[10px] font-semibold text-ok">Camera + AI data</span>
   if (source === 'demo') return <span className="sim-badge ml-2 self-center whitespace-nowrap" title="Demo traffic model — no camera data">Simulated data · demo model</span>
   if (source === 'none') return <span className="sim-badge ml-2 self-center whitespace-nowrap">No camera data</span>
   return (
@@ -48,19 +45,37 @@ function SourceBadge({ source, hasDemo }: { source: string; hasDemo: boolean }) 
 
 export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const { snapshot } = useLiveData()
-  const [hidden, setHidden] = useState<Set<Approach>>(new Set())
+  // Cameras are closed by default; clicking a section's camera icon opens it to fill that section.
+  const [open, setOpen] = useState<Set<Approach>>(new Set())
+  const [settingsFor, setSettingsFor] = useState<Approach | null>(null)
   const [showQueues, setShowQueues] = useState(true)
   const [planOpen, setPlanOpen] = useState(false)
   const [stageRef, stage] = useStageSize<HTMLDivElement>()
 
-  const colW = Math.max(330, Math.min(430, stage.w * 0.27))
-  const topPad = 132 // below selector + KPI panels
-  const cx = (stage.w - colW - 8) / 2
+  const topPad = 48 // below the site selector
+  const cx = stage.w / 2
   const cy = topPad + (stage.h - topPad) / 2
   const scale = Math.max(0.6, Math.min(1.15, (stage.h - topPad) / 760))
   const gap = (ROAD_HALF + 34) * scale
-  // Window width: whatever fits in a quadrant, within sensible bounds.
-  const winW = Math.max(200, Math.min(330, cx - gap - 12, (cy - topPad - gap - 50) * (16 / 9)))
+  const M = 8 // margin between a section's edge and the stage edge
+  /** The section (quadrant) of the stage that belongs to an approach, as absolute insets. */
+  const section = (a: Approach): CSSProperties => {
+    const q = QUADRANT[a]
+    return {
+      left: q.h === 'left' ? M : cx + gap,
+      right: q.h === 'left' ? stage.w - (cx - gap) : M,
+      top: q.v === 'top' ? topPad : cy + gap,
+      bottom: q.v === 'top' ? stage.h - (cy - gap) : M,
+    }
+  }
+  /** Camera icon: in the section's corner nearest the junction. */
+  const iconPos = (a: Approach): CSSProperties => {
+    const q = QUADRANT[a]
+    return {
+      ...(q.h === 'left' ? { right: stage.w - (cx - gap) } : { left: cx + gap }),
+      ...(q.v === 'top' ? { bottom: stage.h - (cy - gap) } : { top: cy + gap }),
+    }
+  }
 
   const [sites, setSites] = useState<Site[]>([])
   useEffect(() => {
@@ -73,35 +88,44 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }
     api.post('/api/sites/active', { id }).catch((e: Error) => alert(e.message))
   }
 
-  const t = snapshot?.totals
   const cams = new Map(snapshot?.cameras.map((c) => [c.approach, c]) ?? [])
 
   return (
     <div ref={stageRef} className="absolute inset-0 overflow-hidden">
       <IntersectionMap snapshot={snapshot} showQueues={showQueues} scale={scale} cx={cx} cy={cy} extent={{ v: (cy - topPad) / scale, h: cx / scale }} />
       <div className="absolute inset-0">
-        {APPROACHES.filter((a) => !hidden.has(a)).map((a) => {
-          const q = QUADRANT[a]
+        {APPROACHES.map((a) => {
           const cam = cams.get(a)
-          const style: CSSProperties = { width: winW }
-          if (q.h === 'left') style.right = stage.w - (cx - gap)
-          else style.left = cx + gap
-          if (q.v === 'top') style.bottom = stage.h - (cy - gap)
-          else style.top = cy + gap
+          if (open.has(a))
+            return (
+              <div key={a} className="absolute z-10" style={section(a)}>
+                <CameraPanel
+                  fill
+                  camera={cam}
+                  approach={snapshot?.approaches[a]}
+                  title={`${snapshot?.intersection.name ?? 'Intersection'} · ${APPROACH_LABEL[a]} approach`}
+                  onClose={() => setOpen((s) => { const n = new Set(s); n.delete(a); return n })}
+                  onMaximise={() => onNavigate('live')}
+                  onSettings={() => setSettingsFor(a)}
+                />
+              </div>
+            )
+          const online = cam?.status === 'online'
           return (
-            <div key={a} className="absolute z-10" style={style}>
-              <CameraPanel
-                camera={cam}
-                approach={snapshot?.approaches[a]}
-                title={`${snapshot?.intersection.name ?? 'Intersection'} · ${APPROACH_LABEL[a]} approach`}
-                onClose={() => setHidden((h) => new Set(h).add(a))}
-                onMaximise={() => onNavigate('live')}
-              />
-            </div>
+            <button
+              key={a}
+              className="absolute z-10 m-1.5 flex items-center gap-1.5 rounded border border-line bg-ink-900/95 px-2 py-1 text-[11px] text-white hover:border-sky-accent/70"
+              style={iconPos(a)}
+              onClick={() => setOpen((s) => new Set(s).add(a))}
+              title={`Show the ${APPROACH_LABEL[a]} camera`}
+            >
+              <Camera size={14} className={online ? 'text-ok' : 'text-txt-mute'} />
+              {APPROACH_LABEL[a]}
+            </button>
           )
         })}
 
-        {/* top-left: intersection selector + KPI panels */}
+        {/* top-left: intersection selector */}
         <div className="absolute left-3 top-3 z-20 flex flex-col gap-2">
           <div className="flex">
             <div className="flex h-7 w-[262px] items-center border border-line bg-ink-950/85 px-2 text-[12px] text-white">
@@ -114,13 +138,13 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }
                 ))}
               </select>
             </div>
-            <button className="grid h-7 w-8 place-items-center border border-l-0 border-line bg-[#1565c0] text-white" title="Select the study site (list on the left; manage sites in System Settings)">
+            <button className="grid h-7 w-8 place-items-center border border-l-0 border-line bg-[var(--primary)] text-snow" title="Select the study site (list on the left; manage sites in System Settings)">
               <Search size={13} />
             </button>
             {snapshot && <SourceBadge source={snapshot.source} hasDemo={snapshot.demo !== null} />}
             {snapshot && snapshot.site.node_type !== 'signalised' && (
               <span
-                className="ml-1.5 self-center whitespace-nowrap border border-line bg-ink-950/85 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-txt-dim"
+                className="ml-1.5 self-center whitespace-nowrap border border-line bg-ink-950/85 px-1.5 py-px text-[10px] font-semibold text-txt-dim"
                 title="Signal plan, priority and evaluation describe a hypothetical signalised operation of this site"
               >
                 {snapshot.site.node_type === 'roundabout' ? 'Roundabout · signals hypothetical' : 'Control type unconfirmed'}
@@ -128,28 +152,8 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }
             )}
           </div>
         </div>
-        <div className="absolute left-3 top-[44px] z-20 flex gap-2">
-          <StatPanel
-            title="Vehicles Detected"
-            value={t?.vehicles_detected ?? '—'}
-            subs={[
-              { label: 'Heavy', value: t?.heavy_in_view ?? '—' },
-              { label: 'Light', value: t?.light_in_view ?? '—' },
-            ]}
-          />
-          <StatPanel
-            title="Most Congested"
-            value={t ? APPROACH_LABEL[t.most_congested.approach] : '—'}
-            valueClass="text-[24px]"
-            subs={[
-              { label: 'Avg wait', value: t ? secs(t.avg_wait_s) : '—' },
-              { label: 'Feeds', value: t ? `${t.cameras_online}/${t.cameras_total}` : '—' },
-            ]}
-          />
-        </div>
-
         {/* top-right of the map: view toggles (reference: two buttons) */}
-        <div className="absolute top-3 z-20 flex gap-1.5" style={{ right: colW + 20 }}>
+        <div className="absolute right-3 top-3 z-20 flex gap-1.5">
           <button className={`btn ${showQueues ? 'btn-primary' : ''}`} onClick={() => setShowQueues((s) => !s)} title="Show/hide queued-vehicle layer">
             <Eye size={13} /> Traffic Situation
           </button>
@@ -157,13 +161,8 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }
             <Waypoints size={13} /> Signal Plan
           </button>
         </div>
-        {hidden.size > 0 && (
-          <button className="btn absolute bottom-3 left-3 z-20" onClick={() => setHidden(new Set())}>
-            Restore {hidden.size} camera window{hidden.size > 1 ? 's' : ''}
-          </button>
-        )}
         {planOpen && snapshot && (
-          <div className="panel panel-corners absolute top-12 z-30 w-[330px]" style={{ right: colW + 20 }}>
+          <div className="panel panel-corners absolute right-3 top-12 z-30 w-[330px]">
             <div className="panel-head">
               Signal Plan · simulation
               <button onClick={() => setPlanOpen(false)} className="text-txt-dim hover:text-white">
@@ -218,12 +217,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (p: PageId) => void }
         )}
       </div>
 
-      {/* ---------------- right analytics column (floats over the map) ---------------- */}
-      <div className="absolute bottom-2 right-2 top-2 z-20 flex flex-col gap-2" style={{ width: colW }}>
-        <TrafficStatePanel className="flex-1" />
-        <QueuePanel className="flex-[0.9]" />
-        <BroadcastPanel className="flex-[1.15]" onNavigate={onNavigate} />
-      </div>
+      {settingsFor && <CameraSettings approach={settingsFor} onClose={() => setSettingsFor(null)} />}
     </div>
   )
 }

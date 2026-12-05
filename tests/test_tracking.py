@@ -106,3 +106,18 @@ def test_departure_without_stop_line_when_track_lost():
         tr.update([det(1, 0.5, 0.2 + i * 0.1)], i * 0.5)
     tr.update([], 10.0)
     assert len(tr.departures) == 1
+
+
+def test_vehicles_in_section_excludes_passing_and_departed():
+    tr = ApproachTracker("north", REGIONS)
+    t = 0.0
+    for _ in range(6):
+        tr.update([
+            det(1, 0.5, 0.6),    # queued inside the queue region
+            det(2, 0.5, 0.2),    # in the approach region
+            det(3, 0.95, 0.5),   # outside both regions: passing traffic
+        ], t)
+        t += 0.5
+    m = tr.measure(t - 0.5)
+    assert m.vehicles_in_view == 3
+    assert m.vehicles_in_section == 2
